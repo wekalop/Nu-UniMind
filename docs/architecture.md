@@ -20,7 +20,7 @@ database: records and embeddings share one PostgreSQL instance.
 
 ## Backend module contract
 
-Every module under `api/app/` has the same three files:
+Every module under `backend/app/` has the same three files:
 
 | File | Contains | Must not contain |
 |---|---|---|

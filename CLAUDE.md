@@ -46,9 +46,9 @@ Ingestion is a script: parse, tag (type, applicability, version, effective date)
 
 ```
 Nu-UniMind/
-├─ web/                     Next.js workspace and chat          Omar (Abdalla: checklist/plan cards)
+├─ frontend/                Next.js workspace and chat          Omar (Abdalla: checklist/plan cards)
 │  └─ src/{app,components,features/{chat,academics,procedures},lib,styles}
-├─ api/
+├─ backend/
 │  ├─ app/main.py           app factory, router wiring          Hassan
 │  ├─ app/core/             config, logging, errors, health     Hassan
 │  ├─ app/assistant/        intent handling, agent, tools       Hassan

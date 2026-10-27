@@ -1,6 +1,6 @@
 # Scripts
 
-One-off commands run from the `api/` folder, for example:
+One-off commands run from the `backend/` folder, for example:
 
 ```bash
 python -m scripts.ingest      # parse, tag, chunk and embed sources into pgvector (Farha)

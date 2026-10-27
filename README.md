@@ -14,10 +14,10 @@ answers with sources and practical next steps.
 
 | Layer | Technology |
 |---|---|
-| Web | Next.js + React + TypeScript (`web/`) |
-| API | FastAPI, one app with modules by folder (`api/`) |
+| Frontend | Next.js + React + TypeScript (`frontend/`) |
+| Backend | FastAPI, one app with modules by folder (`backend/`) |
 | Database | PostgreSQL 16 + pgvector (records and embeddings in one DB) |
-| Migrations | Alembic (`api/app/db/migrations/`) |
+| Migrations | Alembic (`backend/app/db/migrations/`) |
 | AI | RAG over bylaws and procedures + an LLM API |
 | Runtime | Docker Compose |
 
@@ -25,7 +25,7 @@ answers with sources and practical next steps.
 
 ```
 .
-├─ api/                         FastAPI backend
+├─ backend/                     FastAPI backend
 │  ├─ app/
 │  │  ├─ main.py                app factory, router wiring
 │  │  ├─ core/                  config, logging, errors, middleware, health
@@ -36,7 +36,7 @@ answers with sources and practical next steps.
 │  │  └─ db/                    models, session, Alembic migrations     (Marwa)
 │  ├─ scripts/                  one-off scripts (ingestion, seeding)
 │  └─ tests/                    mirrors app/ - each owner tests their folder
-├─ web/                         Next.js frontend                        (Omar, Abdalla)
+├─ frontend/                    Next.js frontend                        (Omar, Abdalla)
 │  └─ src/
 │     ├─ app/                   routes (App Router)
 │     ├─ components/            shared UI
@@ -73,10 +73,10 @@ docker compose up --build
 | Health (liveness) | http://localhost:8000/health |
 | Health (DB ready) | http://localhost:8000/health/ready |
 
-### Run the API without Docker
+### Run the backend without Docker
 
 ```bash
-cd api
+cd backend
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
@@ -86,10 +86,10 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-### Run the web app without Docker
+### Run the frontend without Docker
 
 ```bash
-cd web
+cd frontend
 npm install
 cp .env.example .env.local
 npm run dev
@@ -120,11 +120,11 @@ Full workflow, naming rules and review rotation: [CONTRIBUTING.md](CONTRIBUTING.
 ## Quality checks
 
 ```bash
-# API
-cd api && ruff check . && ruff format --check . && pytest
+# Backend
+cd backend && ruff check . && ruff format --check . && pytest
 
-# Web
-cd web && npm run lint && npm run typecheck && npm run build
+# Frontend
+cd frontend && npm run lint && npm run typecheck && npm run build
 ```
 
 The same checks run in CI on every pull request to `staging` and `main`.
@@ -136,7 +136,7 @@ The same checks run in CI on every pull request to `staging` and `main`.
 - Errors always come back as `{"error": {"code", "message", "request_id"}}`.
 - `GET /health/ready` tells you immediately whether the API can reach the database.
 - Set `LOG_LEVEL=DEBUG` in `.env` to see SQL-level and request timing logs.
-- `docker compose logs -f api` follows API logs; `docker compose exec db psql -U unimind` opens
+- `docker compose logs -f backend` follows API logs; `docker compose exec db psql -U unimind` opens
   a database shell.
 
 ## Team

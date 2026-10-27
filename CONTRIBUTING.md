@@ -88,24 +88,24 @@ Backlog → Ready → In progress (max 2 per person) → In review → Done
 ## Code ownership
 
 Each owner ships a **stub with the right shape first** (fixed data), so nobody waits; the real
-version replaces it later. Tests live in `api/tests/<module>/`, mirroring `api/app/<module>/`.
+version replaces it later. Tests live in `backend/tests/<module>/`, mirroring `backend/app/<module>/`.
 
 | Folder | Owner |
 |---|---|
-| `api/app/main.py`, `api/app/core/`, `api/app/assistant/` | Hassan |
-| `api/app/knowledge/`, `data/sources/` | Farha |
-| `api/app/academics/`, `web/src/features/academics/` | Abdalla |
-| `api/app/auth/`, `api/app/db/`, `docker-compose.yml`, `data/synthetic/` | Marwa |
-| `web/` | Omar |
+| `backend/app/main.py`, `backend/app/core/`, `backend/app/assistant/` | Hassan |
+| `backend/app/knowledge/`, `data/sources/` | Farha |
+| `backend/app/academics/`, `frontend/src/features/academics/` | Abdalla |
+| `backend/app/auth/`, `backend/app/db/`, `docker-compose.yml`, `data/synthetic/` | Marwa |
+| `frontend/` | Omar |
 
 ## Environment files
 
 - Never commit a real `.env`, `.env.staging` or `.env.production`. Only `*.example` files are tracked.
-- When you add a setting, add it to **every** `*.example` file and to `api/app/core/config.py`.
+- When you add a setting, add it to **every** `*.example` file and to `backend/app/core/config.py`.
 
 ## Before you push
 
 ```bash
-cd api && ruff check . && ruff format . && pytest
-cd web && npm run lint && npm run typecheck
+cd backend && ruff check . && ruff format . && pytest
+cd frontend && npm run lint && npm run typecheck
 ```

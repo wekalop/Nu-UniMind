@@ -22,9 +22,9 @@ services:
       timeout: 5s
       retries: 10
 
-  api:
+  backend:
     build:
-      context: ./api
+      context: ./backend
     restart: unless-stopped
     # Values come from the file given with --env-file (default: .env).
     environment:
@@ -53,9 +53,9 @@ services:
       timeout: 5s
       retries: 5
 
-  web:
+  frontend:
     build:
-      context: ./web
+      context: ./frontend
       target: runner
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
@@ -64,7 +64,7 @@ services:
     ports:
       - "${WEB_PORT:-3000}:3000"
     depends_on:
-      - api
+      - backend
 
 volumes:
   db-data:

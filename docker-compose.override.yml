@@ -6,19 +6,19 @@ services:
     ports:
       - "${DB_PORT:-5432}:5432"
 
-  api:
+  backend:
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     volumes:
-      - ./api/app:/app/app
-      - ./api/tests:/app/tests
-      - ./api/scripts:/app/scripts
+      - ./backend/app:/app/app
+      - ./backend/tests:/app/tests
+      - ./backend/scripts:/app/scripts
 
-  web:
+  frontend:
     build:
       target: dev
     volumes:
-      - ./web/src:/app/src
-      - ./web/public:/app/public
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
       NEXT_PUBLIC_APP_ENV: ${NEXT_PUBLIC_APP_ENV:-development}

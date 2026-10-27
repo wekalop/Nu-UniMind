@@ -1,0 +1,60 @@
+"""Application settings.
+
+This is the only module that reads environment variables. Everything else imports
+`get_settings()`. When you add a setting here, also add it to every `*.env.example` file.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_JWT_SECRET = "dev-only-change-me"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # App
+    app_name: str = "UniMind API"
+    app_version: str = "0.1.0"
+    app_env: Literal["development", "staging", "production", "test"] = "development"
+    debug: bool = False
+    log_level: str = "INFO"
+    log_json: bool = False
+    cors_origins: str = "http://localhost:3000"
+
+    # Database
+    database_url: str = "postgresql+psycopg://unimind:unimind@localhost:5432/unimind"
+
+    # Auth
+    jwt_secret: SecretStr = SecretStr(DEFAULT_JWT_SECRET)
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60
+
+    # LLM and embeddings
+    llm_provider: str = ""
+    llm_model: str = ""
+    llm_api_key: SecretStr = SecretStr("")
+    embedding_model: str = ""
+    embedding_dim: int = 1536
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def is_deployed(self) -> bool:
+        return self.app_env in ("staging", "production")
+
+    @model_validator(mode="after")
+    def _check_deployed_secrets(self) -> "Settings":
+        if self.is_deployed and self.jwt_secret.get_secret_value() == DEFAULT_JWT_SECRET:
+            raise ValueError(f"JWT_SECRET must be set to a real secret when APP_ENV={self.app_env}")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

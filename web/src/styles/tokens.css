@@ -1,0 +1,29 @@
+/* UniMind design tokens (Nile University theme). Use these variables, never raw hex values. */
+:root {
+  --navy: #001751;
+  --blue: #137ac0;
+  --sky: #a5dbf5;
+  --sky-tint: #eaf6fd;
+  --gold: #ffc738;
+  --gold-tint: #fff6dc;
+
+  --ink: #313131;
+  --muted: #5b6475;
+  --line: #dde3ec;
+  --ground: #f5f7fb;
+  --surface: #ffffff;
+
+  --status-complete-fg: #1e7b4f;
+  --status-complete-bg: #e3f3ea;
+  --status-progress-fg: #0b5a8e;
+  --status-progress-bg: #eaf6fd;
+  --status-remaining-fg: #3d4657;
+  --status-remaining-bg: #eef1f6;
+  --status-unresolved-fg: #a4410e;
+  --status-unresolved-bg: #fdebdd;
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --touch-target: 44px;
+}

@@ -1,0 +1,28 @@
+name: Feature
+description: A new capability or improvement
+title: "feat(area): "
+labels: ["type:feature"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [web, assistant, rag, academics, db, auth, docs, infra]
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should a student (or teammate) be able to do?
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Acceptance criteria, as a checklist.
+      value: |
+        - [ ]
+    validations:
+      required: true

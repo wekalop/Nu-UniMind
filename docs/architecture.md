@@ -4,19 +4,29 @@
 
 ```mermaid
 flowchart LR
-    S[Student browser] -->|HTTPS + JWT| W[web: Next.js]
-    W -->|REST / streaming| A[api: FastAPI]
-    A --> AG[assistant]
-    AG --> AC[academics]
-    AG --> K[knowledge]
-    AC --> DB[(PostgreSQL + pgvector)]
-    K --> DB
-    AG -->|explain tool results only| L[LLM API]
-    K -->|embeddings| L
+    S[Student browser] -->|HTTPS + JWT| W[frontend: Next.js]
+    W -->|"POST /chat { mode, question }"| C[chat]
+    C --> AU[auth: verify token]
+    C --> R[rag: RAG pipeline]
+    R -->|academic mode only| DB[(PostgreSQL)]
+    R --> VS[vector: VectorStore]
+    VS --> V[(Vector DB)]
+    R -->|answer from given context only| L[LLM API]
+    C -->|save message| DB
 ```
 
-One FastAPI app, split into modules by folder. No microservices, no queues, no separate vector
-database: records and embeddings share one PostgreSQL instance.
+One FastAPI app, split into modules by folder. No microservices, no queues.
+
+| Module | Responsibility |
+|---|---|
+| `auth/` | `POST /auth/login`, JWT issue and verification, own-record rule |
+| `chat/` | `POST /chat`, streaming, saving messages, conversation history |
+| `rag/` | `RagPipeline.answer(question, mode, student_id)` with the Academic and Docs branches |
+| `db/` | PostgreSQL models, session, migrations, `StudentRepository` |
+| `vector/` | `VectorStore.search(kind, query, filters)` and `ingest(file, metadata)` over the Vector DB |
+
+PostgreSQL holds users, student records and conversations. The Vector DB holds bylaw and procedure
+chunks. Code only reaches the Vector DB through `VectorStore`, and never names a specific product.
 
 ## Backend module contract
 
@@ -42,15 +52,18 @@ Cross-cutting code lives in `app/core/`:
 
 ## Request flow (`POST /chat`)
 
-1. The web app sends `POST /chat` with a JWT.
-2. `auth` verifies the student and resolves their own record id.
-3. `assistant` finds the intent (academic, procedure, or both) and loads context.
-4. It calls tools: `search_bylaws`, `search_procedures`, `check_eligibility`, `suggest_courses`,
-   `run_audit`, `simulate`.
-5. The LLM writes the answer from tool results only.
-6. The answer streams back with source cards and, when useful, a checklist or plan card.
+1. The student logs in with `POST /auth/login` and gets a JWT.
+2. The student picks **Academic Assistant** or **Docs Assistant** with a button in the UI.
+3. The web app sends `POST /chat` with the token and `{ mode, question }`.
+4. `auth` verifies the token and returns the `student_id`.
+5. `rag` runs the pipeline for that mode:
+   - **Docs:** search the Vector DB for procedure documents, send the chunks to the LLM.
+   - **Academic:** read the student's data from PostgreSQL, use it to search the Vector DB for the
+     bylaws that apply to this student, send the question, student data and bylaw chunks to the LLM.
+6. `chat` saves the message and streams the answer, and the web app shows source cards.
 
-See [diagrams.md](diagrams.md) for the sequence and class diagrams.
+There is no intent detection: the button decides the mode. See [diagrams.md](diagrams.md) for the
+use case, sequence and class diagrams.
 
 ## Environments
 

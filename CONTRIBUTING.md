@@ -92,9 +92,9 @@ version replaces it later. Tests live in `backend/tests/<module>/`, mirroring `b
 
 | Folder | Owner |
 |---|---|
-| `backend/app/main.py`, `backend/app/core/`, `backend/app/assistant/` | Hassan |
-| `backend/app/knowledge/`, `data/sources/` | Farha |
-| `backend/app/academics/`, `frontend/src/features/academics/` | Abdalla |
+| `backend/app/main.py`, `backend/app/core/`, `backend/app/chat/`, `backend/app/rag/` | Hassan |
+| `backend/app/vector/`, `backend/scripts/` (ingestion), `data/sources/` | Farha |
+| Chat history in `backend/app/chat/`, source cards and history panel in `frontend/` | Abdalla |
 | `backend/app/auth/`, `backend/app/db/`, `docker-compose.yml`, `data/synthetic/` | Marwa |
 | `frontend/` | Omar |
 

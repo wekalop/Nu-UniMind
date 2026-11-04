@@ -66,6 +66,18 @@ Cross-cutting code lives in `app/core/`:
 There is no intent detection: the button decides the mode. See [diagrams.md](diagrams.md) for the
 use case, sequence and class diagrams.
 
+## API contract
+
+[openapi.json](openapi.json) is the contract for `POST /auth/login` and `POST /chat`. Generate the
+typed client from it, or call the running API, which returns the same mock responses for now:
+
+- `POST /auth/login` accepts any email and password and returns `mock-token`.
+- `POST /chat` needs an `Authorization: Bearer <token>` header (any value) and returns a fixed answer
+  with sources per mode.
+
+After changing an endpoint, run `python scripts/export_openapi.py` from `backend/`. A test fails if
+the file and the API drift apart.
+
 ## Environments
 
 | Environment | Branch | Compose command |

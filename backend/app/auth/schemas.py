@@ -1,1 +1,1 @@
-"""Pydantic request and response models for the auth."""
+"""Pydantic request and response models for auth."""

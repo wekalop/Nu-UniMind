@@ -8,6 +8,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core.errors import internal_error_response
 from app.core.logging import request_id_var
 
 REQUEST_ID_HEADER = "X-Request-ID"
@@ -25,7 +26,11 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         start = time.perf_counter()
         status_code = 500
         try:
-            response = await call_next(request)
+            try:
+                response = await call_next(request)
+            except Exception:
+                logger.exception("Unhandled error")
+                response = internal_error_response()
             status_code = response.status_code
             response.headers[REQUEST_ID_HEADER] = request_id
             return response

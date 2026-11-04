@@ -208,6 +208,7 @@ classDiagram
 
     ChatApi --> AuthService : verifies token
     ChatApi --> RagPipeline : calls
+    ChatApi ..> Message : saves
     RagPipeline --> StudentRepository : academic mode only
     RagPipeline --> VectorStore : searches
     RagPipeline --> LlmClient : asks

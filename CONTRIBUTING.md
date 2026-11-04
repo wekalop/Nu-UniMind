@@ -7,28 +7,25 @@
 | `main` | **Production / live server.** Always deployable, always runs with `docker compose up`. | PR only, 1 approval, CI green, no force push, no direct commits. |
 | `staging` | **Testing / integration.** All feature work merges here first and is tested on the staging server. | PR only, 1 approval, CI green, no force push. |
 
-Work branches are short-lived and **always branch from `staging`**:
+Work happens on short-lived story and sub-task branches:
 
-```
-type/area-short-name
-```
-
-- `type`: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`
-- `area`: `web`, `assistant`, `rag`, `academics`, `db`, `auth`, `docs`, `infra`
-- Examples: `feat/academics-eligibility`, `fix/auth-token-expiry`, `chore/infra-ci-cache`
+| Branch | Name | Created from | Merges into |
+|---|---|---|---|
+| Story | `<initials>/<Story-Name>`, e.g. `HM/Login-Auth-and-Chat-Pipeline` | `staging` | `staging` |
+| Sub-task | `<initials>/<sub-task-or-ticket>`, e.g. `ON/KAN-5-app-shell` | its story branch | its story branch |
 
 ### Daily flow
 
 ```bash
-git checkout staging
+git checkout HM/Login-Auth-and-Chat-Pipeline
 git pull
-git checkout -b feat/academics-eligibility
+git checkout -b HM/KAN-12-login-endpoint
 # ... work, commit ...
-git push -u origin feat/academics-eligibility
-# open a PR into staging
+git push -u origin HM/KAN-12-login-endpoint
+# open a PR into the story branch; when the story is done, open a PR from it into staging
 ```
 
-Keep your branch current with `staging` while you work:
+Keep your story branch current with `staging` while you work:
 
 ```bash
 git fetch origin
@@ -57,7 +54,7 @@ Urgent production bugs branch from `main` as `fix/area-short-name`, merge into `
 type(area): imperative summary
 ```
 
-- `feat(academics): add transitive prerequisite check`
+- `feat(rag): add docs mode retrieval`
 - `fix(auth): reject expired tokens`
 - `docs(rag): document ingestion metadata`
 
@@ -65,11 +62,11 @@ Small, focused commits. Each commit should build and pass tests.
 
 ## Pull requests
 
-- Title uses the commit style: `feat(academics): add eligibility endpoint`.
+- Title uses the commit style: `feat(rag): add docs mode retrieval`.
 - Body says **what** changed, **why**, and **how to test**, and includes `Closes #N`.
 - Keep PRs under about 400 changed lines.
 - Merge with a **merge commit** (keeps individual commits visible), then delete the branch.
-- Every PR closes an issue. Issues carry `area:*` and `type:*` labels and the **Phase 1** milestone.
+- Every PR closes an issue. Issues carry `area:*` and `type:*` labels and a milestone (Foundation, Core flow, Polish and release).
 
 ### Review rotation
 
@@ -92,10 +89,10 @@ version replaces it later. Tests live in `backend/tests/<module>/`, mirroring `b
 
 | Folder | Owner |
 |---|---|
-| `backend/app/main.py`, `backend/app/core/`, `backend/app/chat/`, `backend/app/rag/` | Hassan |
-| `backend/app/vector/`, `backend/scripts/` (ingestion), `data/sources/` | Farha |
-| Chat history in `backend/app/chat/`, source cards and history panel in `frontend/` | Abdalla |
-| `backend/app/auth/`, `backend/app/db/`, `docker-compose.yml`, `data/synthetic/` | Marwa |
+| `backend/app/main.py`, `backend/app/core/`, `backend/app/auth/`, `backend/app/chat/`, `backend/app/rag/` | Hassan |
+| `backend/app/vector/`, ingestion scripts, the Vector DB entry in `docker-compose.yml`, `data/sources/` | Farha |
+| History endpoints in `backend/app/chat/`, typed API client and history sidebar in `frontend/` | Abdalla |
+| `backend/app/db/`, the PostgreSQL entry in `docker-compose.yml`, `data/synthetic/` | Marwa |
 | `frontend/` | Omar |
 
 ## Environment files

@@ -30,7 +30,8 @@ chunks. Code only reaches the Vector DB through `VectorStore`, and never names a
 
 ## Backend module contract
 
-Every module under `backend/app/` has the same three files:
+Every module under `backend/app/` uses the same files. `rag` and `vector` have no HTTP endpoints,
+so they have no `router.py`:
 
 | File | Contains | Must not contain |
 |---|---|---|
@@ -46,7 +47,7 @@ Cross-cutting code lives in `app/core/`:
 |---|---|
 | `config.py` | The only place settings are read from the environment |
 | `logging.py` | Log format (text locally, JSON on staging and production), request id in every line |
-| `middleware.py` | Request id (`X-Request-ID`) and request timing log |
+| `middleware.py` | Request id (`X-Request-ID`), request timing log, generic 500 for unhandled errors |
 | `errors.py` | `AppError` and the uniform error body `{"error": {code, message, request_id}}` |
 | `health.py` | `GET /health` (liveness) and `GET /health/ready` (database check) |
 

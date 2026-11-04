@@ -1,10 +1,14 @@
 # UniMind
 
-An AI university companion for students. A student asks questions in one chat and gets clear
-answers with sources and practical next steps.
+An AI university companion for students. A student logs in, picks an assistant, asks a question
+and gets a clear answer with its sources.
 
-- **My Academics**: course eligibility, graduation audit and what-if planning.
-- **University Procedures**: step-by-step guidance for document requests and services.
+- **Academic Assistant**: answers questions about the student's own studies from their record and
+  the bylaws that apply to them.
+- **Docs Assistant**: answers questions about university procedures and document requests.
+
+The student switches between the two with a button. Both use the same `POST /chat` endpoint and
+RAG pipeline; only the `mode` differs.
 
 > Phase 1 scope: BSc Computer Science (2023 curriculum), synthetic student records.
 
@@ -16,7 +20,8 @@ answers with sources and practical next steps.
 |---|---|
 | Frontend | Next.js + React + TypeScript (`frontend/`) |
 | Backend | FastAPI, one app with modules by folder (`backend/`) |
-| Database | PostgreSQL 16 + pgvector (records and embeddings in one DB) |
+| Database | PostgreSQL 16 (users, student records, conversations) |
+| Vector DB | Bylaw and procedure chunks, behind the `VectorStore` interface |
 | Migrations | Alembic (`backend/app/db/migrations/`) |
 | AI | RAG over bylaws and procedures + an LLM API |
 | Runtime | Docker Compose |
@@ -29,11 +34,11 @@ answers with sources and practical next steps.
 │  ├─ app/
 │  │  ├─ main.py                app factory, router wiring
 │  │  ├─ core/                  config, logging, errors, middleware, health
-│  │  ├─ assistant/             intent handling, agent, tools           (Hassan)
-│  │  ├─ knowledge/             ingestion, retrieval, procedures        (Farha)
-│  │  ├─ academics/             eligibility, audit, planning            (Abdalla)
-│  │  ├─ auth/                  student login, own-record rule          (Marwa)
-│  │  └─ db/                    models, session, Alembic migrations     (Marwa)
+│  │  ├─ auth/                  POST /auth/login, JWT, own-record rule  (Marwa)
+│  │  ├─ chat/                  POST /chat, conversation history        (Hassan, Abdalla)
+│  │  ├─ rag/                   RAG pipeline: academic and docs modes   (Hassan)
+│  │  ├─ db/                    models, session, Alembic migrations     (Marwa)
+│  │  └─ vector/                VectorStore: ingest and search          (Farha)
 │  ├─ scripts/                  one-off scripts (ingestion, seeding)
 │  └─ tests/                    mirrors app/ - each owner tests their folder
 ├─ frontend/                    Next.js frontend                        (Omar, Abdalla)
@@ -44,7 +49,7 @@ answers with sources and practical next steps.
 │     ├─ lib/                   API client, env, helpers
 │     └─ styles/                design tokens
 ├─ data/                        sources, synthetic students, reviewed examples
-├─ docs/                        architecture, diagrams, branching
+├─ docs/                        architecture, diagrams, user stories
 ├─ infra/postgres/              database init scripts
 ├─ .github/                     CI, PR and issue templates
 ├─ docker-compose.yml           base stack (all environments)
@@ -143,11 +148,11 @@ The same checks run in CI on every pull request to `staging` and `main`.
 
 | Person | Area |
 |---|---|
-| Hassan | Assistant Core, API skeleton, repo setup |
-| Farha | Knowledge base, University Procedures |
-| Omar | Student workspace (web) |
-| Abdalla | Academic engine, planning cards |
-| Marwa | Data foundation, auth |
+| Hassan | Chat API and RAG pipeline, repo setup |
+| Farha | Vector DB ingestion and retrieval |
+| Omar | Login and two-button chat UI |
+| Abdalla | Chat history and source cards |
+| Marwa | PostgreSQL schema, student records, JWT auth |
 
 ## License
 

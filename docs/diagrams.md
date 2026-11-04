@@ -1,162 +1,218 @@
 # UniMind diagrams
 
-## Sequence diagram: a question that needs both features
+GitHub renders the Mermaid blocks below natively. The use case diagram is also provided as
+[use-case-diagram.svg](use-case-diagram.svg).
 
-"What happens if I withdraw from Probability, and how do I submit the request?"
+## The flow these diagrams show
+
+1. The student logs in. Nothing else works without a valid token.
+2. The UI has two buttons: **Academic Assistant** and **Docs Assistant**. The student can switch
+   between them at any time. Both send the question to the same `POST /chat` endpoint and the same
+   RAG pipeline. Only the `mode` value differs.
+3. **Docs mode:** search the Vector DB for procedure documents, send the chunks to the LLM, and
+   return the answer.
+4. **Academic mode:**
+   1. Read the student's data from PostgreSQL (program, curriculum version, courses, grades).
+   2. Use that data to search the Vector DB for the bylaws that apply to this student.
+   3. Send the question, the student data and the bylaw chunks to the LLM.
+   4. Return the answer.
+5. The API saves the message, streams the answer, and the web app shows source cards.
+
+## Use case diagram
+
+![UniMind use case diagram](use-case-diagram.svg)
+
+```mermaid
+flowchart LR
+    student(["🧑‍🎓 Student"])
+    maintainer(["🛠️ Source maintainer"])
+
+    subgraph UniMind
+        ucLogin([Log in])
+        ucSwitch([Switch assistant])
+        ucAcademic([Ask an academic question])
+        ucDocs([Ask a documents question])
+        ucSources([View answer sources])
+        ucAddDocs([Add documents to the Vector DB])
+        ucLoadRecords([Load student records])
+    end
+
+    student --- ucLogin
+    student --- ucSwitch
+    student --- ucAcademic
+    student --- ucDocs
+    student --- ucSources
+    maintainer --- ucAddDocs
+    maintainer --- ucLoadRecords
+
+    ucSwitch -.->|«include»| ucLogin
+    ucAcademic -.->|«include»| ucSwitch
+    ucDocs -.->|«include»| ucSwitch
+    ucSources -.->|«include»| ucAcademic
+    ucSources -.->|«include»| ucDocs
+```
+
+| Use case | Includes |
+|---|---|
+| Switch assistant | Log in |
+| Ask an academic question | Switch assistant |
+| Ask a documents question | Switch assistant |
+| View answer sources | Ask an academic question, Ask a documents question |
+
+## Sequence diagram
 
 ```mermaid
 sequenceDiagram
+    autonumber
     actor S as Student
     participant W as Web App
     participant A as FastAPI
-    participant AG as Assistant Core
-    participant AC as Academic Engine
-    participant K as Knowledge Service
+    participant R as RAG Pipeline
     participant DB as PostgreSQL
-    participant L as LLM API
+    participant V as Vector DB
+    participant L as LLM
 
-    S->>W: asks in the single chat
-    W->>A: POST /chat with token
-    A->>A: verify student and load own record id
-    A->>AG: answer(question, student_id, conversation_id)
-    AG->>L: find intent and choose tools
-    L-->>AG: academic and procedure
-    par Academic impact
-        AG->>K: retrieve(bylaws, query, program, version)
-        K->>DB: vector search on bylaw chunks
-        DB-->>K: passages with source and version
-        K-->>AG: withdrawal rules
-        AG->>AC: simulate(student_id, withdraw course)
-        AC->>DB: read record, baseline plan, offerings
-        DB-->>AC: snapshot
-        AC-->>AG: comparison with baseline and assumptions
-    and Documented procedure
-        AG->>K: retrieve(procedures, query)
-        K->>DB: vector search on procedure chunks
-        DB-->>K: passages with source and form link
-        K-->>AG: steps, office, link
+    rect rgb(234, 246, 253)
+    Note over S,DB: 1. Log in
+    S->>W: enter email and password
+    W->>A: POST /auth/login
+    A->>DB: check credentials
+    DB-->>A: user and student id
+    A-->>W: JWT token
     end
-    AG->>L: explain these results only
-    L-->>AG: answer text
-    AG-->>A: response, reason, next step, sources, assumptions
-    A-->>W: stream answer and cards
-    W-->>S: answer, plan card, source cards
-    Note over AC,DB: The scenario never changes the actual record
+
+    rect rgb(245, 247, 251)
+    Note over S,L: 2. Pick an assistant and ask
+    S->>W: click Academic Assistant or Docs Assistant
+    S->>W: type a question
+    W->>A: POST /chat with token, mode and question
+    A->>A: verify token and read student id
+    A->>R: answer(question, mode, student_id)
+
+    alt mode is Academic Assistant
+        R->>DB: get student data by student_id
+        DB-->>R: program, curriculum version, courses, grades
+        R->>V: search bylaws using the question and student data
+        V-->>R: relevant bylaw chunks with sources
+        R->>L: question, student data and bylaw chunks
+    else mode is Docs Assistant
+        R->>V: search procedure documents using the question
+        V-->>R: relevant document chunks with sources
+        R->>L: question and document chunks
+    end
+
+    L-->>R: answer
+    R-->>A: answer and sources
+    A->>DB: save the message
+    A-->>W: stream the answer
+    W-->>S: answer with source cards
+    end
 ```
 
-## Class diagram: domain and services
+## Class diagram
 
 ```mermaid
 classDiagram
-    class Student {
-        +int id
-        +string studentNo
-        +string name
-        +float gpa
-        +bool isSynthetic
-        +login()
+    namespace PostgreSQL {
+        class Program {
+            +string name
+            +int totalCredits
+        }
+        class Curriculum {
+            +string version
+            +date effectiveFrom
+        }
+        class Course {
+            +string code
+            +string title
+            +int credits
+        }
+        class Student {
+            +int id
+            +string studentNo
+            +string name
+            +string email
+            +string passwordHash
+            +bool isSynthetic
+        }
+        class Enrollment {
+            +string term
+            +string grade
+            +string status
+        }
+        class Conversation {
+            +int id
+            +ChatMode mode
+        }
+        class Message {
+            +string role
+            +string content
+            +json sources
+        }
+        class ChatMode {
+            <<enumeration>>
+            ACADEMIC
+            DOCS
+        }
     }
-    class Program {
-        +string name
-        +int totalCredits
+
+    namespace VectorDB {
+        class Document {
+            +string title
+            +string kind
+            +string program
+            +string version
+            +date effectiveDate
+        }
+        class DocumentChunk {
+            +string text
+            +vector embedding
+            +int page
+        }
     }
-    class Curriculum {
-        +string version
-        +date effectiveFrom
+
+    namespace Services {
+        class AuthService {
+            +login(email, password) JWT
+            +verifyToken(token) studentId
+        }
+        class ChatApi {
+            +postChat(token, mode, question)
+        }
+        class RagPipeline {
+            +answer(question, mode, studentId)
+        }
+        class StudentRepository {
+            +getStudentData(studentId) StudentData
+        }
+        class VectorStore {
+            +search(kind, query, filters) Chunk[]
+            +ingest(file, metadata)
+        }
+        class LlmClient {
+            +generate(prompt) string
+        }
     }
-    class Requirement {
-        +string type
-        +string group
-        +int minCredits
-    }
-    class Course {
-        +string code
-        +string title
-        +int credits
-    }
-    class Offering {
-        +string term
-        +bool confirmed
-    }
-    class Enrollment {
-        +string term
-        +string grade
-        +string status
-    }
-    class RecordedException {
-        +string note
-    }
+
     Program "1" --> "*" Curriculum
-    Curriculum "1" --> "*" Requirement
-    Requirement "*" --> "*" Course
+    Curriculum "*" --> "*" Course : includes
     Course "*" --> "*" Course : prerequisite
-    Course "1" --> "*" Offering
     Student "*" --> "1" Curriculum : follows
     Student "1" --> "*" Enrollment
-    Student "1" --> "*" RecordedException
     Enrollment "*" --> "1" Course
-
-    class BaselinePlan {
-        +string name
-        +json terms
-    }
-    class Scenario {
-        +string kind
-        +json params
-        +json result
-        +json assumptions
-    }
-    Student "1" --> "0..1" BaselinePlan
-    BaselinePlan "1" --> "*" Scenario : compared with
-
-    class Document {
-        +string title
-        +string kind
-        +string applicability
-        +string version
-        +date effectiveDate
-    }
-    class DocumentChunk {
-        +string text
-        +vector embedding
-        +int page
-    }
-    class ServiceEntry {
-        +string title
-        +string category
-        +string formUrl
-    }
-    Document "1" --> "*" DocumentChunk
-    Document "1" --> "*" ServiceEntry
-
-    class Conversation
-    class Message {
-        +string role
-        +string content
-        +json sources
-    }
     Student "1" --> "*" Conversation
     Conversation "1" --> "*" Message
+    Conversation --> ChatMode
 
-    class AssistantCore {
-        +answer(question, student)
-        +chooseTools(question)
-    }
-    class AcademicEngine {
-        +checkEligibility(student, course)
-        +suggestCourses(student)
-        +runAudit(student)
-        +simulate(student, change)
-    }
-    class KnowledgeService {
-        +ingest(file, metadata)
-        +retrieve(collection, query, filters)
-    }
-    AssistantCore --> AcademicEngine : calls
-    AssistantCore --> KnowledgeService : calls
-    AcademicEngine ..> Enrollment : reads
-    AcademicEngine ..> Requirement : reads
-    AcademicEngine ..> Offering : reads
-    AcademicEngine ..> Scenario : writes
-    KnowledgeService ..> DocumentChunk : searches
+    Document "1" --> "*" DocumentChunk
+
+    ChatApi --> AuthService : verifies token
+    ChatApi --> RagPipeline : calls
+    RagPipeline --> StudentRepository : academic mode only
+    RagPipeline --> VectorStore : searches
+    RagPipeline --> LlmClient : asks
+    StudentRepository ..> Student : reads
+    StudentRepository ..> Enrollment : reads
+    StudentRepository ..> Curriculum : reads
+    VectorStore ..> DocumentChunk : searches
 ```

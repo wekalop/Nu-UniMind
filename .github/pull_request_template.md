@@ -1,4 +1,4 @@
-<!-- Title: type(area): imperative summary   e.g. feat(academics): add eligibility endpoint -->
+<!-- Title: type(area): imperative summary   e.g. feat(rag): add docs mode retrieval -->
 <!-- Target branch: `staging` (features/fixes) or `main` (releases and hotfixes only) -->
 
 ## What changed

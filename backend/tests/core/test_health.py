@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
 
+from app.main import create_app
+
 
 def test_health_returns_ok(client: TestClient) -> None:
     response = client.get("/health")
@@ -23,3 +25,25 @@ def test_unknown_route_uses_error_format(client: TestClient) -> None:
     error = response.json()["error"]
     assert error["code"] == "http_error"
     assert error["request_id"]
+
+
+def test_unhandled_error_keeps_request_id_and_cors() -> None:
+    app = create_app()
+
+    @app.get("/boom")
+    def boom() -> None:
+        raise RuntimeError("secret detail")
+
+    client = TestClient(app, raise_server_exceptions=False)
+    response = client.get(
+        "/boom", headers={"X-Request-ID": "abc123", "Origin": "http://localhost:3000"}
+    )
+
+    assert response.status_code == 500
+    assert response.headers["X-Request-ID"] == "abc123"
+    assert response.headers["Access-Control-Allow-Origin"] == "http://localhost:3000"
+    assert response.json()["error"] == {
+        "code": "internal_error",
+        "message": "Something went wrong",
+        "request_id": "abc123",
+    }

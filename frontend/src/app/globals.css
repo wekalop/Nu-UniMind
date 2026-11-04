@@ -27,3 +27,10 @@ code,
 a {
   color: var(--blue);
 }
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}

@@ -5,9 +5,7 @@
   padding: 32px;
   max-width: 440px;
   width: 100%;
-  text-align: center;
 }
-
 
 .title {
   color: var(--navy);

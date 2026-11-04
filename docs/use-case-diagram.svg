@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 720" width="1060" height="720" font-family="Poppins, 'Segoe UI', Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">UniMind use case diagram</title>
+  <desc id="desc">Student: log in, switch assistant, ask an academic question, ask a documents question, view answer sources. Source maintainer: add documents to the Vector DB, load student records. Switch assistant includes Log in. Both ask use cases include Switch assistant. View answer sources includes both ask use cases.</desc>
+
+  <defs>
+    <marker id="open-arrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#001751" stroke-width="1.6"/>
+    </marker>
+    <style>
+      .assoc { stroke: #313131; stroke-width: 1.4; fill: none; }
+      .include { stroke: #001751; stroke-width: 1.4; stroke-dasharray: 6 5; fill: none; marker-end: url(#open-arrow); }
+      .uc { fill: #EAF6FD; stroke: #137AC0; stroke-width: 1.6; }
+      .uc-admin { fill: #FFF6DC; stroke: #C99500; stroke-width: 1.6; }
+      .uc-text { font-size: 15px; fill: #001751; text-anchor: middle; dominant-baseline: middle; }
+      .stereo { font-size: 13px; fill: #5B6475; font-style: italic; }
+      .actor { stroke: #001751; stroke-width: 2; fill: none; }
+      .actor-label { font-size: 15px; font-weight: 600; fill: #001751; text-anchor: middle; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1060" height="720" fill="#FFFFFF"/>
+
+  <!-- System boundary -->
+  <rect x="135" y="20" width="820" height="670" rx="16" fill="#F5F7FB" stroke="#DDE3EC" stroke-width="2"/>
+  <text x="940" y="675" font-size="17" font-weight="700" fill="#001751" text-anchor="end">UniMind</text>
+
+  <!-- Student associations (drawn to centres, hidden under the filled ellipses) -->
+  <line class="assoc" x1="100" y1="330" x2="280" y2="65"/>
+  <line class="assoc" x1="100" y1="330" x2="383" y2="186"/>
+  <line class="assoc" x1="100" y1="335" x2="420" y2="340"/>
+  <line class="assoc" x1="100" y1="340" x2="383" y2="494"/>
+  <line class="assoc" x1="100" y1="345" x2="280" y2="615"/>
+
+  <!-- Source maintainer associations -->
+  <line class="assoc" x1="990" y1="330" x2="790" y2="270"/>
+  <line class="assoc" x1="990" y1="345" x2="790" y2="420"/>
+
+  <!-- Student use cases -->
+  <ellipse class="uc" cx="280" cy="65" rx="70" ry="27"/>
+  <text class="uc-text" x="280" y="65">Log in</text>
+
+  <ellipse class="uc" cx="383" cy="186" rx="90" ry="26"/>
+  <text class="uc-text" x="383" y="186">Switch assistant</text>
+
+  <ellipse class="uc" cx="420" cy="340" rx="125" ry="28"/>
+  <text class="uc-text" x="420" y="340">Ask an academic question</text>
+
+  <ellipse class="uc" cx="383" cy="494" rx="100" ry="26"/>
+  <text class="uc-text" x="383" y="494">View answer sources</text>
+
+  <ellipse class="uc" cx="280" cy="615" rx="120" ry="28"/>
+  <text class="uc-text" x="280" y="615">Ask a documents question</text>
+
+  <!-- Source maintainer use cases -->
+  <ellipse class="uc-admin" cx="790" cy="270" rx="140" ry="30"/>
+  <text class="uc-text" x="790" y="270">Add documents to the Vector DB</text>
+
+  <ellipse class="uc-admin" cx="790" cy="420" rx="115" ry="28"/>
+  <text class="uc-text" x="790" y="420">Load student records</text>
+
+  <!-- Include relations (base use case -> included use case) -->
+  <line class="include" x1="360" y1="161" x2="301" y2="91"/>
+  <text class="stereo" x="338" y="118">«include»</text>
+
+  <line class="include" x1="418" y1="312" x2="396" y2="212"/>
+  <text class="stereo" x="414" y="262">«include»</text>
+
+  <line class="include" x1="396" y1="468" x2="410" y2="368"/>
+  <text class="stereo" x="410" y="422">«include»</text>
+
+  <line class="include" x1="360" y1="519" x2="300" y2="587"/>
+  <text class="stereo" x="338" y="562">«include»</text>
+
+  <path class="include" d="M400 615 Q700 400 473 186"/>
+  <text class="stereo" x="582" y="404">«include»</text>
+
+  <!-- Student actor -->
+  <g class="actor">
+    <circle cx="80" cy="282" r="14"/>
+    <line x1="80" y1="296" x2="80" y2="345"/>
+    <line x1="56" y1="314" x2="104" y2="314"/>
+    <line x1="80" y1="345" x2="60" y2="380"/>
+    <line x1="80" y1="345" x2="100" y2="380"/>
+  </g>
+  <text class="actor-label" x="80" y="404">Student</text>
+
+  <!-- Source maintainer actor -->
+  <g class="actor">
+    <circle cx="1010" cy="282" r="14"/>
+    <line x1="1010" y1="296" x2="1010" y2="345"/>
+    <line x1="986" y1="314" x2="1034" y2="314"/>
+    <line x1="1010" y1="345" x2="990" y2="380"/>
+    <line x1="1010" y1="345" x2="1030" y2="380"/>
+  </g>
+  <text class="actor-label" x="1010" y="404">Source</text>
+  <text class="actor-label" x="1010" y="423">maintainer</text>
+</svg>

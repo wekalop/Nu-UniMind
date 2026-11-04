@@ -1,4 +1,4 @@
-"""Knowledge Service logic.
+"""Chat logic.
 
 Plain Python, no FastAPI imports, callable from tests and other modules.
 """

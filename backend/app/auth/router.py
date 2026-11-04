@@ -1,4 +1,4 @@
-"""HTTP endpoints for the auth. Keep logic in `service.py`."""
+"""HTTP endpoints for auth. Keep logic in `service.py`."""
 
 from fastapi import APIRouter
 

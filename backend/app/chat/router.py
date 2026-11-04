@@ -1,4 +1,4 @@
-"""HTTP endpoints for the assistant core. Keep logic in `service.py`."""
+"""HTTP endpoints for chat. Keep logic in `service.py`."""
 
 from fastapi import APIRouter
 

@@ -34,7 +34,7 @@ RAG pipeline; only the `mode` differs.
 │  ├─ app/
 │  │  ├─ main.py                app factory, router wiring
 │  │  ├─ core/                  config, logging, errors, middleware, health
-│  │  ├─ auth/                  POST /auth/login, JWT, own-record rule  (Marwa)
+│  │  ├─ auth/                  POST /auth/login, JWT, own-record rule  (Hassan)
 │  │  ├─ chat/                  POST /chat, conversation history        (Hassan, Abdalla)
 │  │  ├─ rag/                   RAG pipeline: academic and docs modes   (Hassan)
 │  │  ├─ db/                    models, session, Alembic migrations     (Marwa)
@@ -50,7 +50,6 @@ RAG pipeline; only the `mode` differs.
 │     └─ styles/                design tokens
 ├─ data/                        sources, synthetic students, reviewed examples
 ├─ docs/                        architecture, diagrams, user stories
-├─ infra/postgres/              database init scripts
 ├─ .github/                     CI, PR and issue templates
 ├─ docker-compose.yml           base stack (all environments)
 └─ docker-compose.override.yml  local dev overrides (hot reload)
@@ -106,12 +105,11 @@ npm run dev
 |---|---|---|---|
 | `main` | Production (live) | `.env.production` | What students use. Only receives tested releases from `staging`. |
 | `staging` | Staging (testing) | `.env.staging` | Integration branch. Every feature lands here first and is tested. |
-| `feat/*`, `fix/*`, ... | Local | `.env` | Day-to-day work, branched from `staging`. |
+| `<initials>/*` | Local | `.env` | Day-to-day work: story branches from `staging`, sub-task branches from their story. |
 
 ```
-feat/academics-eligibility ─┐
-fix/auth-token-expiry  ─────┼─► staging ──(release PR)──► main
-docs/rag-readme  ───────────┘
+HM/KAN-12-login-endpoint ─► HM/Login-Auth-and-Chat-Pipeline ───────────┐
+ON/KAN-5-app-shell ──────► ON/Login-Screen-and-Two-Assistant-Chat-UI ─┴─► staging ──(release PR)──► main
 ```
 
 Deploying a given environment:
@@ -148,11 +146,11 @@ The same checks run in CI on every pull request to `staging` and `main`.
 
 | Person | Area |
 |---|---|
-| Hassan | Chat API and RAG pipeline, repo setup |
-| Farha | Vector DB ingestion and retrieval |
-| Omar | Login and two-button chat UI |
-| Abdalla | Chat history and source cards |
-| Marwa | PostgreSQL schema, student records, JWT auth |
+| Hassan | Login, auth and chat pipeline, repo setup |
+| Farha | Vector DB and retrieval |
+| Omar | Login screen and two-assistant chat UI |
+| Abdalla | Conversation history and API client |
+| Marwa | PostgreSQL data and student records |
 
 ## License
 

@@ -48,12 +48,12 @@ Ingestion is a script: parse, tag (kind, program, version, effective date), chun
 
 ```
 Nu-UniMind/
-├─ frontend/                Next.js login and two-button chat   Omar (Abdalla: history and source cards)
+├─ frontend/                Next.js login and two-button chat   Omar (Abdalla: history sidebar)
 │  └─ src/{app,components,features/{chat,academics,procedures},lib,styles}
 ├─ backend/
 │  ├─ app/main.py           app factory, router wiring          Hassan
 │  ├─ app/core/             config, logging, errors, health     Hassan
-│  ├─ app/auth/             POST /auth/login, JWT, own-record   Marwa
+│  ├─ app/auth/             POST /auth/login, JWT, own-record   Hassan
 │  ├─ app/chat/             POST /chat, conversation history    Hassan (Abdalla: history)
 │  ├─ app/rag/              RAG pipeline: academic / docs modes Hassan
 │  ├─ app/db/               models, session, Alembic migrations Marwa
@@ -62,25 +62,24 @@ Nu-UniMind/
 │  └─ tests/<module>/       mirrors app/, each owner tests their own folder
 ├─ data/                    bylaws, procedure documents, synthetic students
 ├─ docs/                    architecture.md, diagrams.md, user-stories.md, use-case-diagram.svg
-├─ infra/postgres/          database init scripts
 ├─ docker-compose.yml       base stack: db + backend + frontend Marwa
 └─ docker-compose.override.yml  local dev hot reload (auto-loaded)
 ```
 
 Each backend module follows the same shape: `router.py` (HTTP endpoints only), `schemas.py`
 (Pydantic request/response models), `service.py` (logic, no FastAPI imports). New routers are
-registered in `app/main.py`. Settings live only in `app/core/config.py`; add new ones there and
+registered in `app/main.py`. Modules with no HTTP endpoints (`rag`, `vector`) have no `router.py`. Settings live only in `app/core/config.py`; add new ones there and
 to every `*.env.example`. Raise `AppError` (from `app/core/errors.py`) for expected failures.
 
 ## Team
 
 | Person | Role | Big task |
 |---|---|---|
-| Hassan | Backend, AI | Chat API and RAG pipeline: `POST /chat` contract and mock responses, token check on every request, `RagPipeline.answer(question, mode, student_id)` with the Academic and Docs branches, LLM client and prompt that answers only from the given context, streaming the answer, saving messages. Also repo setup. |
-| Farha | AI, backend | Vector DB ingestion and retrieval: curated bylaws and procedure documents, ingestion script (parse, tag, chunk, embed), `VectorStore.search(kind, query, filters)` filtered by program and curriculum version, retrieval test set, README and demo script. |
-| Omar | Frontend | Login and two-button chat UI: Next.js shell, login page, token storage and protected routes, Academic Assistant / Docs Assistant switch, chat screen with streaming answers, typed API client. |
-| Abdalla | Frontend, backend | Chat history and source cards: endpoints to list and reopen conversations per mode, sources stored with each message, history panel and source card components in the chat. |
-| Marwa | Database, backend | PostgreSQL schema, student records and JWT auth: schema and migrations, three synthetic students with courses and grades, `POST /auth/login`, token verification, own-record rule, `StudentRepository.getStudentData(student_id)`. |
+| Hassan | Backend, AI | Login, auth and chat pipeline: repo setup, API contract with mock responses, `POST /auth/login`, token verification, own-record rule, `POST /chat`, RAG pipeline with mode routing, LLM client and prompt builder, streaming and saving, hardening. |
+| Farha | AI, backend | Vector DB and retrieval: choose and run the Vector DB, `VectorStore.search` stub then the real version with filters, bylaws and procedure guides, ingestion, tagging, embeddings, versioning, retrieval test set. |
+| Omar | Frontend | Login screen and two-assistant chat UI: Next.js shell and theme, login screen, token handling and protected routes, chat layout, assistant switch, streaming answers, source cards, loading and error states, phone layout and accessibility. |
+| Abdalla | Frontend, backend | Conversation history and API client: `GET /conversations` and `GET /conversations/{id}`, titles, rename and delete, OpenAPI contract and typed client with Omar, history sidebar, reopening a conversation, contract test. |
+| Marwa | Database, backend | PostgreSQL data and student records: Compose for PostgreSQL, schema and migrations, credentials table, seed data with three synthetic students, `getStudentData` stub then the real version, conversation and message repository functions, record loader, backup and restore. |
 
 Each owner ships a **stub with the right shape first** (fixed data), so nobody waits; the real version replaces it later.
 
@@ -115,11 +114,11 @@ Each owner ships a **stub with the right shape first** (fixed data), so nobody w
 ## Git conventions
 
 - Two long-lived branches: `main` = production (live server, `.env.production`) and `staging` = testing (staging server, `.env.staging`). Both are protected: a pull request is required, with 1 approval, CI green and no force push. `main` must always run with `docker compose up`.
-- Work branches start from `staging` and merge back into `staging`. Releases are a PR `staging` → `main`, then a `vX.Y.Z` tag. Hotfixes branch from `main` and are merged back into `staging`. Full details in `CONTRIBUTING.md`.
-- Branches: `type/area-short-name`, where type is `feat`, `fix`, `docs` or `chore`. Example: `feat/academics-eligibility`.
-- Commits: `type(area): imperative summary`. Areas: `web`, `assistant`, `rag`, `academics`, `db`, `auth`, `docs`, `infra`. Example: `feat(academics): add transitive prerequisite check`.
+- Work starts from `staging` and merges back into `staging`. Releases are a PR `staging` → `main`, then a `vX.Y.Z` tag. Hotfixes branch from `main` and are merged back into `staging`. Full details in `CONTRIBUTING.md`.
+- Branches: story branches are `<initials>/<Story-Name>`, created from `staging` (example: `HM/Login-Auth-and-Chat-Pipeline`). Sub-task branches are `<initials>/<sub-task-or-ticket>`, created from the story branch (example: `ON/KAN-5-app-shell`). Sub-tasks merge into their story branch, and the story merges into `staging`.
+- Commits: `type(area): imperative summary`. Areas: `web`, `assistant`, `rag`, `db`, `auth`, `docs`, `infra`. Example: `feat(rag): add docs mode retrieval`.
 - Pull requests: same title style. The body says what changed, why, and how to test, and includes `Closes #N`. Keep them under about 400 changed lines. Merge with a merge commit, so individual commits stay visible, then delete the branch.
-- Every pull request closes an issue. Issues carry `area:*` and `type:*` labels and the "Phase 1" milestone.
+- Every pull request closes an issue. Issues carry `area:*` and `type:*` labels and a milestone (Foundation, Core flow, Polish and release).
 - Project board columns: Backlog → Ready → In progress (max 2 per person) → In review → Done.
 - Review rotation: Farha reviews Hassan, Marwa reviews Farha, Abdalla reviews Marwa, Omar reviews Abdalla, Hassan reviews Omar.
 

@@ -1,44 +1,4 @@
 .card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: 32px;
-  max-width: 440px;
   width: 100%;
-}
-
-.title {
-  color: var(--navy);
-  margin: 16px 0 8px;
-}
-
-.subtitle {
-  color: var(--muted);
-  margin: 0 0 16px;
-}
-
-.badge {
-  display: inline-block;
-  background: var(--sky-tint);
-  color: var(--status-progress-fg);
-  border-radius: 999px;
-  padding: 4px 12px;
-  font-size: 13px;
-}
-
-.heroTitle {
-  max-width: 18ch;
-  margin: 0 0 20px;
-  color: var(--navy);
-  font-size: clamp(32px, 3.5vw, 48px);
-  font-weight: 700;
-  line-height: 1.15;
-}
-
-.heroDescription {
-  max-width: 60ch;
-  margin: 0;
-  color: var(--muted);
-  font-size: 16px;
-  line-height: 1.7;
+  max-width: 336px;
 }

@@ -25,11 +25,13 @@ const server = createServer(async (request, response) => {
 
   if (request.method !== "POST" || request.url !== "/auth/login") {
     response.writeHead(404);
-    response.end(JSON.stringify({ error: {
-      code: "not_found",
-      message: "Not found",
-      request_id: "local-test",
-    } }));
+    response.end(JSON.stringify({
+      error: {
+        code: "not_found",
+        message: "Not found",
+        request_id: "local-test",
+      }
+    }));
     return;
   }
 
@@ -41,11 +43,13 @@ const server = createServer(async (request, response) => {
     credentials = JSON.parse(body);
   } catch {
     response.writeHead(422);
-    response.end(JSON.stringify({ error: {
-      code: "invalid_request",
-      message: "Invalid JSON",
-      request_id: "local-test",
-    } }));
+    response.end(JSON.stringify({
+      error: {
+        code: "invalid_request",
+        message: "Invalid JSON",
+        request_id: "local-test",
+      }
+    }));
     return;
   }
 
@@ -54,11 +58,13 @@ const server = createServer(async (request, response) => {
 
   if (credentials.email === "wrong@example.test") {
     response.writeHead(401);
-    response.end(JSON.stringify({ error: {
-      code: "invalid_credentials",
-      message: "Wrong email or password",
-      request_id: "local-test",
-    } }));
+    response.end(JSON.stringify({
+      error: {
+        code: "invalid_credentials",
+        message: "Wrong email or password",
+        request_id: "local-test",
+      }
+    }));
     return;
   }
 

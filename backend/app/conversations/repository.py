@@ -63,6 +63,9 @@ class ConversationRepository(Protocol):
     ) -> tuple[list[ConversationRecord], int]:
         """Return matching conversations newest first, plus the total before pagination."""
 
+    def get_conversation(self, student_id: str, conversation_id: int) -> ConversationRecord | None:
+        """Return the conversation only if it belongs to `student_id`."""
+
 
 def _utc(day: int, hour: int, minute: int, second: int = 0) -> datetime:
     return datetime(2026, 11, day, hour, minute, second, tzinfo=UTC)
@@ -199,3 +202,9 @@ class InMemoryConversationRepository:
             key=lambda conversation: (conversation.updated_at, conversation.id), reverse=True
         )
         return matches[offset : offset + limit], len(matches)
+
+    def get_conversation(self, student_id: str, conversation_id: int) -> ConversationRecord | None:
+        for conversation in self._conversations:
+            if conversation.id == conversation_id and conversation.student_id == student_id:
+                return conversation
+        return None

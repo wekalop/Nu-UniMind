@@ -66,6 +66,20 @@ Cross-cutting code lives in `app/core/`:
 There is no intent detection: the button decides the mode. See [diagrams.md](diagrams.md) for the
 use case, sequence and class diagrams.
 
+## API contract
+
+[openapi.json](openapi.json) is the contract for `POST /auth/login` and `POST /chat`. Generate the
+typed client from it, or call the running API, which returns the same mock responses for now:
+
+- `POST /auth/login` returns `mock-STU-001` for any email and password, except the password
+  `wrong-password`, which returns 401 `invalid_credentials`.
+- Protected routes take `Authorization: Bearer mock-<student_id>` and read the student id with
+  `get_current_student_id` from `app/auth/dependencies.py`. The real JWT check replaces it later.
+- `POST /chat` returns a fixed answer with sources per mode.
+
+After changing an endpoint, run `python scripts/export_openapi.py` from `backend/`. A test fails if
+the file and the API drift apart.
+
 ## Environments
 
 | Environment | Branch | Compose command |

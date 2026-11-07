@@ -73,7 +73,7 @@
                   "$ref": "#/components/schemas/LoginResponse"
                 },
                 "example": {
-                  "access_token": "mock-token",
+                  "access_token": "mock-STU-001",
                   "token_type": "bearer"
                 }
               }
@@ -135,7 +135,9 @@
                         {
                           "title": "Mock bylaw",
                           "page": 12,
-                          "version": "2023"
+                          "version": "2023",
+                          "excerpt": "Mock excerpt from the bylaw.",
+                          "document_id": "mock-bylaw-2023"
                         }
                       ]
                     }
@@ -363,11 +365,34 @@
           },
           "page": {
             "type": "integer",
+            "minimum": 1.0,
             "title": "Page"
           },
           "version": {
             "type": "string",
             "title": "Version"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
           }
         },
         "type": "object",
@@ -376,7 +401,8 @@
           "page",
           "version"
         ],
-        "title": "Source"
+        "title": "Source",
+        "description": "A document passage an answer is based on. Same shape as in conversation history."
       }
     },
     "securitySchemes": {

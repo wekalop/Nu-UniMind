@@ -1,0 +1,218 @@
+# Conversation History API
+
+**Owner:** Abdalla · **Reviewers:** Hassan (API contract, auth) and Omar (frontend)
+**Status:** Draft for review — subtasks 1, 2 and 3 of the Conversation History and API Client story.
+
+## 1. Purpose and scope
+
+A signed-in student can list their own past conversations and open one to read its messages and
+source cards. This document fixes the routes, JSON shapes, source format and rules before the
+frontend client is written.
+
+Phase 1 covers **read-only history**:
+
+- list the student's conversations, newest first;
+- open one conversation with its messages and sources.
+
+Rename, delete and title generation are subtask 4. The typed client is subtask 5. This document is
+the contract those subtasks build on.
+
+## 2. Authentication and ownership
+
+- Every request sends `Authorization: Bearer <token>`.
+- The student id always comes from the verified token, never from the query string or request body.
+- A conversation belongs to exactly one student. Opening another student's conversation returns
+  **404 Not Found**, not 403, so the API does not reveal that the conversation exists.
+- Missing, invalid or expired tokens return **401 Unauthorized**.
+
+> Current implementation note: the repository ships a temporary token stub and an in-memory
+> repository so the endpoints and tests work before Marwa's PostgreSQL models and Hassan's JWT
+> dependency are merged. See section 9.
+
+## 3. Routes
+
+### `GET /conversations`
+
+List the signed-in student's conversations, newest first.
+
+| Query parameter | Type | Default | Rules |
+|---|---|---|---|
+| `mode` | `academic` or `docs` | none (all) | Optional filter. Invalid values return 422. |
+| `limit` | integer | 50 | 1–100. |
+| `offset` | integer | 0 | 0 or more. |
+
+**200 response**
+
+```json
+{
+  "conversations": [
+    {
+      "id": 101,
+      "title": "Can I take Machine Learning next semester?",
+      "mode": "academic",
+      "created_at": "2026-11-06T09:15:00Z",
+      "updated_at": "2026-11-06T09:15:30Z",
+      "message_count": 2
+    },
+    {
+      "id": 102,
+      "title": "How do I request an official transcript?",
+      "mode": "docs",
+      "created_at": "2026-11-05T14:30:00Z",
+      "updated_at": "2026-11-05T14:30:40Z",
+      "message_count": 2
+    }
+  ],
+  "total": 2
+}
+```
+
+`total` is the number of matching conversations before `limit` and `offset` are applied.
+
+### `GET /conversations/{conversation_id}`
+
+Open one conversation that belongs to the signed-in student.
+
+**200 response**
+
+```json
+{
+  "id": 101,
+  "title": "Can I take Machine Learning next semester?",
+  "mode": "academic",
+  "created_at": "2026-11-06T09:15:00Z",
+  "updated_at": "2026-11-06T09:15:30Z",
+  "messages": [
+    {
+      "id": 1001,
+      "role": "user",
+      "content": "Can I take Machine Learning next semester?",
+      "sources": [],
+      "created_at": "2026-11-06T09:15:00Z"
+    },
+    {
+      "id": 1002,
+      "role": "assistant",
+      "content": "Yes, if you pass MATH 251 this term.",
+      "sources": [
+        {
+          "title": "Academic Bylaws, Article 14: Prerequisites and credit load",
+          "page": 12,
+          "version": "2023",
+          "excerpt": "A student may register for a course only if the published prerequisites are satisfied.",
+          "document_id": "bylaws-2023-art14"
+        }
+      ],
+      "created_at": "2026-11-06T09:15:30Z"
+    }
+  ]
+}
+```
+
+Messages are ordered oldest first, like a chat.
+
+## 4. Source format
+
+Every assistant message carries the sources it used. The source card needs enough information for
+the UI to show a numbered card and, later, open the document.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `title` | string | yes | Document or section title. |
+| `page` | integer | yes | Page number in the source document (1 or more). |
+| `version` | string | yes | Version or effective date, e.g. `2023` or `Sept 2026`. |
+| `excerpt` | string or null | no | The passage the answer used. The UI shows it under the title. |
+| `document_id` | string or null | no | Stable id used to open the document in a later subtask. |
+
+The current `/chat` mock in Hassan's API contract has `title`, `page` and `version` only. The
+history contract asks for `excerpt` and `document_id` as optional additions so existing responses
+stay valid.
+
+## 5. Ordering
+
+Conversations are sorted by `updated_at` descending, then `id` descending as a tie-breaker.
+`updated_at` is the time of the most recent message. This means a reopened or continued chat moves
+to the top of the sidebar, and it does not require a new database column: it can be calculated from
+`MAX(Messages.Created_At)`.
+
+## 6. Errors
+
+All failures use the project error format:
+
+```json
+{
+  "error": {
+    "code": "not_found",
+    "message": "Conversation not found",
+    "request_id": "..."
+  }
+}
+```
+
+| Status | When |
+|---|---|
+| 401 | Missing, invalid or expired token. |
+| 404 | Conversation does not exist, or belongs to another student. |
+| 422 | Invalid `mode`, `limit`, `offset` or `conversation_id`. |
+| 500 | Unexpected server error. |
+
+## 7. Decisions for review
+
+1. **Show all conversations with a mode label, not one list per assistant.** The sidebar can
+   optionally filter with `?mode=academic` or `?mode=docs`. The final user story says “list their
+   own conversations, newest first, with the mode of each”; the frontend design also shows mixed
+   recent chats.
+2. **404 for another student's conversation.** A 403 would confirm that the id exists.
+3. **Optional `excerpt` and `document_id` on sources.** The source card needs an excerpt; dropping
+   it would force the frontend to fetch the document just to render a card.
+4. **`updated_at` is computed from the last message.** It gives useful “recent chats” ordering
+   without adding a column to Marwa's schema.
+5. **Pagination defaults to 50, maximum 100.** Phase 1 lists are small, but the shape is ready.
+
+## 8. Dependencies and integration
+
+| Dependency | Owner | Needed for |
+|---|---|---|
+| `Conversations` and `Messages` tables, with `Sources` JSON | Marwa | Replace the in-memory repository. |
+| `Conversations.Student_ID` index and `ON DELETE CASCADE` on messages | Marwa | Correct ownership queries and clean deletes. |
+| `get_current_student_id` from the verified JWT | Hassan | Replace the temporary token stub. |
+| Source shape shared with `/chat` | Hassan | Keep history sources identical to live chat sources. |
+| Sidebar and source-card components | Omar | Consume the routes in this document. |
+
+## 9. Current implementation status
+
+This slice is deliberately contract-complete but storage-stubbed:
+
+- `backend/app/conversations/repository.py` contains a fixed in-memory dataset and a
+  `ConversationRepository` protocol. The route and service code already use the final shape.
+- `backend/app/conversations/dependencies.py` maps `Bearer mock-<student_id>` to a student id. This
+  is **temporary** and must be replaced by Hassan's JWT dependency.
+- Tests cover ownership, ordering, pagination, mode filtering, empty history, messages and sources.
+
+When Marwa's models and migrations land, only the repository implementation changes: the router,
+schemas, service and tests stay the same.
+
+## 10. Acceptance criteria mapping
+
+| Criterion | Where |
+|---|---|
+| List only the student's conversations, newest first, with mode | `GET /conversations`, ownership test |
+| Open a conversation with messages and sources | `GET /conversations/{id}`, detail test |
+| A student cannot open another student's conversation | 404 test with two tokens |
+| Empty history returns an empty list | empty-student test |
+| Missing/invalid token is rejected | 401 tests |
+| Source cards carry title, page, version and excerpt | source fields + detail test |
+
+## 11. Manual check
+
+```bash
+curl http://localhost:8000/conversations \
+  -H "Authorization: Bearer mock-STU-001"
+
+curl http://localhost:8000/conversations/101 \
+  -H "Authorization: Bearer mock-STU-001"
+
+# Another student: 404
+curl http://localhost:8000/conversations/101 \
+  -H "Authorization: Bearer mock-STU-002"
+```

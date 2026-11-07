@@ -10,7 +10,7 @@ from app.conversations.dependencies import (
     get_current_student_id,
 )
 from app.conversations.repository import ConversationRepository
-from app.conversations.schemas import ConversationList, Mode
+from app.conversations.schemas import ConversationDetail, ConversationList, Mode
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
@@ -30,4 +30,18 @@ def list_conversations(
         mode=mode,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.get("/{conversation_id}", response_model=ConversationDetail)
+def get_conversation(
+    conversation_id: int,
+    student_id: Annotated[str, Depends(get_current_student_id)],
+    repository: Annotated[ConversationRepository, Depends(get_conversation_repository)],
+) -> ConversationDetail:
+    """Open one of the signed-in student's conversations, with messages and sources."""
+    return service.get_conversation(
+        repository,
+        student_id=student_id,
+        conversation_id=conversation_id,
     )

@@ -1,4 +1,4 @@
-"""Tests for GET /conversations."""
+"""Tests for GET /conversations and GET /conversations/{id}."""
 
 from fastapi.testclient import TestClient
 
@@ -81,3 +81,39 @@ def test_empty_history_returns_empty_list(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"conversations": [], "total": 0}
+
+
+def test_detail_returns_messages_and_sources(client: TestClient) -> None:
+    response = client.get("/conversations/101", headers=STUDENT)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == 101
+    assert body["mode"] == "academic"
+    assert [message["role"] for message in body["messages"]] == ["user", "assistant"]
+    assert body["messages"][0]["sources"] == []
+
+    source = body["messages"][1]["sources"][0]
+    assert source["title"].startswith("Academic Bylaws")
+    assert source["page"] == 12
+    assert source["version"] == "2023"
+    assert source["document_id"] == "bylaws-2023-art14"
+
+
+def test_detail_of_another_students_conversation_is_not_found(client: TestClient) -> None:
+    response = client.get("/conversations/101", headers=OTHER_STUDENT)
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
+
+
+def test_detail_of_unknown_conversation_is_not_found(client: TestClient) -> None:
+    response = client.get("/conversations/9999", headers=STUDENT)
+
+    assert response.status_code == 404
+
+
+def test_detail_requires_token(client: TestClient) -> None:
+    response = client.get("/conversations/101")
+
+    assert response.status_code == 401

@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.academics.router import router as academics_router
 from app.assistant.router import router as assistant_router
 from app.auth.router import router as auth_router
+from app.conversations.router import router as conversations_router
 from app.core import health
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
     app.include_router(assistant_router)
     app.include_router(academics_router)
     app.include_router(knowledge_router)
+    app.include_router(conversations_router)
 
     logger.info(
         "Starting %s v%s (env=%s)", settings.app_name, settings.app_version, settings.app_env

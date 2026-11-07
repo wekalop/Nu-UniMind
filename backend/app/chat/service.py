@@ -8,7 +8,15 @@ from app.chat.schemas import ChatRequest, ChatResponse, Mode, Source
 MOCK_ANSWERS: dict[Mode, ChatResponse] = {
     "academic": ChatResponse(
         answer="Mock answer: you can take this course next semester.",
-        sources=[Source(title="Mock bylaw", page=12, version="2023")],
+        sources=[
+            Source(
+                title="Mock bylaw",
+                page=12,
+                version="2023",
+                excerpt="Mock excerpt from the bylaw.",
+                document_id="mock-bylaw-2023",
+            )
+        ],
     ),
     "docs": ChatResponse(
         answer="Mock answer: request the document from the student services office.",

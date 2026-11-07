@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends
 
-from app.auth.router import require_token
+from app.auth.dependencies import get_current_student_id
 from app.chat import service
 from app.chat.schemas import ChatRequest, ChatResponse
 from app.core.errors import ErrorResponse
@@ -15,7 +15,7 @@ _examples = {mode: {"value": mock.model_dump()} for mode, mock in service.MOCK_A
 @router.post(
     "",
     response_model=ChatResponse,
-    dependencies=[Depends(require_token)],
+    dependencies=[Depends(get_current_student_id)],
     responses={
         200: {"content": {"application/json": {"examples": _examples}}},
         401: {"model": ErrorResponse, "description": "Missing or invalid token"},

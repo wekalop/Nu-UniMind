@@ -28,3 +28,18 @@ def test_verify_rejects_wrong_code(client):
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "invalid_code"
+
+
+def test_verification_email_contains_the_code():
+    from app.auth.service import send_verification_code
+
+    sent = []
+
+    class FakeSender:
+        def send(self, to, subject, body):
+            sent.append((to, subject, body))
+
+    send_verification_code(FakeSender(), "h.medhat2446@nu.edu.eg", "482913")
+
+    assert sent[0][0] == "h.medhat2446@nu.edu.eg"
+    assert "482913" in sent[0][2]

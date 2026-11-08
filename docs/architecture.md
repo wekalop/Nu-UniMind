@@ -52,6 +52,7 @@ Cross-cutting code lives in `app/core/`:
 | `middleware.py` | Request id (`X-Request-ID`), request timing log, generic 500 for unhandled errors |
 | `errors.py` | `AppError` and the uniform error body `{"error": {code, message, request_id}}` |
 | `health.py` | `GET /health` (liveness) and `GET /health/ready` (database check) |
+| `email.py` | `get_email_sender()`: SMTP when `SMTP_HOST` is set, otherwise emails go to the log |
 
 ## Request flow (`POST /chat`)
 

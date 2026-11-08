@@ -1,4 +1,5 @@
-"""Auth module. Owner: Marwa.
+"""Auth module. Owner: Hassan.
 
-Student login (JWT) and the own-record rule: a student can only access their own record.
+`POST /auth/login`, JWT issue and verification, and the own-record rule: the student id always
+comes from the verified token, so a student can only access their own record.
 """

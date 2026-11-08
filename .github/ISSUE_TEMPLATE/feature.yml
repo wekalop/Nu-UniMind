@@ -7,7 +7,7 @@ body:
     id: area
     attributes:
       label: Area
-      options: [web, assistant, rag, academics, db, auth, docs, infra]
+      options: [web, assistant, rag, db, auth, docs, infra]
     validations:
       required: true
   - type: textarea

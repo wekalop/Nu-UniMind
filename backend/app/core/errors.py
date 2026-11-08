@@ -4,7 +4,8 @@ Every error leaves the API as:
     {"error": {"code": "...", "message": "...", "request_id": "..."}}
 
 Raise `AppError` (or a subclass) for expected failures. Anything else is logged with its
-stack trace and returned as a generic 500, so internals never leak to the client.
+stack trace by `RequestContextMiddleware` and returned as a generic 500, so internals never leak
+to the client.
 """
 
 import logging
@@ -12,11 +13,23 @@ import logging
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import request_id_var
 
 logger = logging.getLogger(__name__)
+
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+    request_id: str
+    details: object | None = None
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorDetail
 
 
 class AppError(Exception):
@@ -35,6 +48,11 @@ class AppError(Exception):
 class NotFoundError(AppError):
     status_code = status.HTTP_404_NOT_FOUND
     code = "not_found"
+
+
+class UnauthorizedError(AppError):
+    status_code = status.HTTP_401_UNAUTHORIZED
+    code = "unauthorized"
 
 
 class ForbiddenError(AppError):
@@ -69,8 +87,7 @@ async def _validation_error_handler(_: Request, exc: RequestValidationError) -> 
     )
 
 
-async def _unhandled_error_handler(_: Request, exc: Exception) -> JSONResponse:
-    logger.exception("Unhandled error: %s", exc)
+def internal_error_response() -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content=_error_body("internal_error", "Something went wrong"),
@@ -81,4 +98,3 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _app_error_handler)
     app.add_exception_handler(StarletteHTTPException, _http_error_handler)
     app.add_exception_handler(RequestValidationError, _validation_error_handler)
-    app.add_exception_handler(Exception, _unhandled_error_handler)

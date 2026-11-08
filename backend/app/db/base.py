@@ -16,5 +16,6 @@ NAMING_CONVENTION = {
 }
 
 
+# Base class for every database model, with stable constraint names for Alembic.
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)

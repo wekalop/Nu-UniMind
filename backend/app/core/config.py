@@ -13,6 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 DEFAULT_JWT_SECRET = "dev-only-change-me"
 
 
+# Every setting the app reads from the environment, with safe local defaults.
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -47,14 +48,17 @@ class Settings(BaseSettings):
     embedding_model: str = ""
     embedding_dim: int = 1536
 
+    # CORS_ORIGINS split into a list of origins.
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
+    # True on staging and production.
     @property
     def is_deployed(self) -> bool:
         return self.app_env in ("staging", "production")
 
+    # Refuse to start on staging or production with the default JWT secret.
     @model_validator(mode="after")
     def _check_deployed_secrets(self) -> "Settings":
         if self.is_deployed and self.jwt_secret.get_secret_value() == DEFAULT_JWT_SECRET:
@@ -62,6 +66,7 @@ class Settings(BaseSettings):
         return self
 
 
+# Load the settings once and reuse them everywhere.
 @lru_cache
 def get_settings() -> Settings:
     return Settings()

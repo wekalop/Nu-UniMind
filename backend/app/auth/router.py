@@ -28,10 +28,12 @@ _invalid_body = {422: {"model": ErrorResponse, "description": "Invalid request b
         **_invalid_body,
     },
 )
+# POST /auth/login: sign in with email and password and get a token.
 def login(body: LoginRequest) -> LoginResponse:
     return service.login(body)
 
 
+# POST /auth/register/request-code: start registration by emailing a code.
 @router.post("/register/request-code", response_model=RequestCodeResponse, responses=_invalid_body)
 def request_code(body: RequestCodeRequest) -> RequestCodeResponse:
     """Email a 6-digit code to `<username>@nu.edu.eg`."""
@@ -46,10 +48,12 @@ def request_code(body: RequestCodeRequest) -> RequestCodeResponse:
         **_invalid_body,
     },
 )
+# POST /auth/register/verify: check the emailed code and get a registration token.
 def verify_code(body: VerifyCodeRequest) -> VerifyCodeResponse:
     return service.verify_code(body)
 
 
+# POST /auth/register/password: set the password and get a login token.
 @router.post("/register/password", response_model=LoginResponse, responses=_invalid_body)
 def set_password(body: SetPasswordRequest) -> LoginResponse:
     """Set the password and sign the new student in."""

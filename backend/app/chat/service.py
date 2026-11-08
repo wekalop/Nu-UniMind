@@ -25,6 +25,6 @@ MOCK_ANSWERS: dict[Mode, ChatResponse] = {
 }
 
 
+# Mock: return the fixed answer for the chosen mode. The RAG pipeline replaces this.
 def answer(request: ChatRequest) -> ChatResponse:
-    """Mock: returns a fixed answer per mode. The RAG pipeline replaces this later."""
     return MOCK_ANSWERS[request.mode]

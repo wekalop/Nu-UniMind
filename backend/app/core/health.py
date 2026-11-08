@@ -19,23 +19,27 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/health", tags=["health"])
 
 
+# Body of GET /health.
 class HealthResponse(BaseModel):
     status: str
     env: str
     version: str
 
 
+# Body of GET /health/ready.
 class ReadyResponse(BaseModel):
     status: str
     database: str
 
 
+# GET /health: the process is running.
 @router.get("", response_model=HealthResponse)
 def health() -> HealthResponse:
     settings = get_settings()
     return HealthResponse(status="ok", env=settings.app_env, version=settings.app_version)
 
 
+# GET /health/ready: the database answers; returns 503 if it does not.
 @router.get("/ready", response_model=ReadyResponse)
 def ready() -> ReadyResponse | JSONResponse:
     try:

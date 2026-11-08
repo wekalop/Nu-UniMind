@@ -15,13 +15,17 @@ from app.core.config import Settings
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
 
+# Adds the current request id to every log record.
 class RequestIdFilter(logging.Filter):
+    # Copy the request id onto the record; never drops a record.
     def filter(self, record: logging.LogRecord) -> bool:
         record.request_id = request_id_var.get()
         return True
 
 
+# One JSON object per log line, for staging and production.
 class JsonFormatter(logging.Formatter):
+    # Turn a log record into a JSON string, with the exception if there is one.
     def format(self, record: logging.LogRecord) -> str:
         payload = {
             "time": datetime.fromtimestamp(record.created, UTC).isoformat(),
@@ -38,6 +42,7 @@ class JsonFormatter(logging.Formatter):
 TEXT_FORMAT = "%(asctime)s %(levelname)-7s [%(request_id)s] %(name)s: %(message)s"
 
 
+# Send all logs to stdout in text or JSON format, at the configured level.
 def configure_logging(settings: Settings) -> None:
     handler = logging.StreamHandler(sys.stdout)
     handler.addFilter(RequestIdFilter())

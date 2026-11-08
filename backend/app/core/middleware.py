@@ -16,9 +16,9 @@ REQUEST_ID_HEADER = "X-Request-ID"
 logger = logging.getLogger("app.request")
 
 
+# Gives each request an id (or reuses the caller's) and logs it with status and duration.
 class RequestContextMiddleware(BaseHTTPMiddleware):
-    """Assigns a request id (or reuses the caller's) and logs method, path, status and duration."""
-
+    # Run one request: set the id, turn crashes into a generic 500, add X-Request-ID, log it.
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         request_id = request.headers.get(REQUEST_ID_HEADER) or uuid.uuid4().hex
         token = request_id_var.set(request_id)

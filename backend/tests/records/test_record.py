@@ -8,6 +8,7 @@ RECORD = {
 }
 
 
+# A saved record comes back marked self-entered.
 def test_save_record_marks_it_self_entered(client):
     response = client.put("/me/record", json=RECORD, headers=AUTH)
 
@@ -15,5 +16,6 @@ def test_save_record_marks_it_self_entered(client):
     assert response.json()["source"] == "self"
 
 
+# Saving a record needs a token.
 def test_save_record_requires_token(client):
     assert client.put("/me/record", json=RECORD).status_code == 401

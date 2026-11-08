@@ -21,6 +21,7 @@ from app.records.router import router as records_router
 logger = logging.getLogger(__name__)
 
 
+# Build the FastAPI app: settings, logging, middleware, error handlers and routers.
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings)

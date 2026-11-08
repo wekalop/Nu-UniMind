@@ -22,5 +22,6 @@ _examples = {mode: {"value": mock.model_dump()} for mode, mock in service.MOCK_A
         422: {"model": ErrorResponse, "description": "Invalid request body"},
     },
 )
+# POST /chat: needs a token, takes {mode, question} and returns the answer with sources.
 def post_chat(body: ChatRequest) -> ChatResponse:
     return service.answer(body)

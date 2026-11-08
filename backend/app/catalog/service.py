@@ -20,16 +20,19 @@ _COURSES = {
 }
 
 
+# Return every faculty (mock data for now).
 def list_faculties() -> list[Faculty]:
     return _FACULTIES
 
 
+# Return the majors of a faculty, or 404 if the faculty is unknown.
 def list_programs(faculty_id: str) -> list[Program]:
     if faculty_id not in _PROGRAMS:
         raise NotFoundError("Faculty not found")
     return _PROGRAMS[faculty_id]
 
 
+# Return the courses of a major and curriculum version, or 404 if unknown.
 def list_courses(program_id: str, version: str) -> list[Course]:
     if (program_id, version) not in _COURSES:
         raise NotFoundError("Program or curriculum version not found")

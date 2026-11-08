@@ -9,12 +9,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth.router import router as auth_router
+from app.catalog.router import router as catalog_router
 from app.chat.router import router as chat_router
 from app.core import health
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.records.router import router as records_router
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +48,8 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(auth_router)
+    app.include_router(catalog_router)
+    app.include_router(records_router)
     app.include_router(chat_router)
 
     logger.info(

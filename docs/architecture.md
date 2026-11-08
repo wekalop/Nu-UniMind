@@ -19,13 +19,15 @@ One FastAPI app, split into modules by folder. No microservices, no queues.
 
 | Module | Responsibility |
 |---|---|
-| `auth/` | `POST /auth/login`, JWT issue and verification, own-record rule |
+| `auth/` | Registration with emailed codes, `POST /auth/login`, JWT issue and verification, own-record rule |
 | `chat/` | `POST /chat`, streaming, saving messages, conversation history |
+| `catalog/` | Faculties, majors and courses for onboarding |
+| `records/` | The student's self-entered record |
 | `rag/` | `RagPipeline.answer(question, mode, student_id)` with the Academic and Docs branches |
 | `db/` | PostgreSQL models, session, migrations, `StudentRepository` |
 | `vector/` | `VectorStore.search(kind, query, filters)` and `ingest(file, metadata)` over the Vector DB |
 
-PostgreSQL holds users, student records and conversations. The Vector DB holds bylaw and procedure
+PostgreSQL holds accounts, verification codes, the faculty and course catalog, student records and conversations. The Vector DB holds bylaw and procedure
 chunks. Code only reaches the Vector DB through `VectorStore`, and never names a specific product.
 
 ## Backend module contract
@@ -53,7 +55,8 @@ Cross-cutting code lives in `app/core/`:
 
 ## Request flow (`POST /chat`)
 
-1. The student logs in with `POST /auth/login` and gets a JWT.
+1. The student registers (request code, verify, set password) or logs in with `POST /auth/login`,
+   and gets a JWT. New students build their record with the catalog and record endpoints.
 2. The student picks **Academic Assistant** or **Docs Assistant** with a button in the UI.
 3. The web app sends `POST /chat` with the token and `{ mode, question }`.
 4. `auth` verifies the token and returns the `student_id`.
@@ -68,7 +71,8 @@ use case, sequence and class diagrams.
 
 ## API contract
 
-[openapi.json](openapi.json) is the contract for `POST /auth/login` and `POST /chat`. Generate the
+[openapi.json](openapi.json) is the contract for registration, login, the catalog, the record and
+`POST /chat`. Generate the
 typed client from it, or call the running API, which returns the same mock responses for now:
 
 - `POST /auth/login` returns `mock-STU-001` for any email and password, except the password
@@ -76,6 +80,9 @@ typed client from it, or call the running API, which returns the same mock respo
 - Protected routes take `Authorization: Bearer mock-<student_id>` and read the student id with
   `get_current_student_id` from `app/auth/dependencies.py`. The real JWT check replaces it later.
 - `POST /chat` returns a fixed answer with sources per mode.
+- Registration: any username gets a code. The code `000000` is rejected with 400 `invalid_code`;
+  any other 6 digits return a registration token, and setting the password returns a login token.
+- The catalog has one faculty, one major and a few courses. Saving a record echoes it back.
 
 After changing an endpoint, run `python scripts/export_openapi.py` from `backend/`. A test fails if
 the file and the API drift apart.

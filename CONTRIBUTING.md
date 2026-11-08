@@ -89,7 +89,7 @@ version replaces it later. Tests live in `backend/tests/<module>/`, mirroring `b
 
 | Folder | Owner |
 |---|---|
-| `backend/app/main.py`, `backend/app/core/`, `backend/app/auth/`, `backend/app/chat/`, `backend/app/rag/` | Hassan |
+| `backend/app/main.py`, `backend/app/core/`, `backend/app/auth/`, `backend/app/chat/`, `backend/app/rag/`, `backend/app/catalog/`, `backend/app/records/`, registration and onboarding screens in `frontend/` | Hassan |
 | `backend/app/vector/`, ingestion scripts, the Vector DB entry in `docker-compose.yml`, `data/sources/` | Farha |
 | History endpoints in `backend/app/chat/`, typed API client and history sidebar in `frontend/` | Abdalla |
 | `backend/app/db/`, the PostgreSQL entry in `docker-compose.yml`, `data/synthetic/` | Marwa |

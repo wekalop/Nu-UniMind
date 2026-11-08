@@ -10,7 +10,7 @@ and gets a clear answer with its sources.
 The student switches between the two with a button. Both use the same `POST /chat` endpoint and
 RAG pipeline; only the `mode` differs.
 
-> Phase 1 scope: BSc Computer Science (2023 curriculum), synthetic student records.
+> Data starts with BSc Computer Science (2023 curriculum). Students enter their own record or use a sample record.
 
 ---
 
@@ -34,7 +34,9 @@ RAG pipeline; only the `mode` differs.
 │  ├─ app/
 │  │  ├─ main.py                app factory, router wiring
 │  │  ├─ core/                  config, logging, errors, middleware, health
-│  │  ├─ auth/                  POST /auth/login, JWT, own-record rule  (Hassan)
+│  │  ├─ auth/                  registration, login, JWT, own-record    (Hassan)
+│  │  ├─ catalog/               faculties, majors, courses              (Hassan)
+│  │  ├─ records/               the student's self-entered record       (Hassan)
 │  │  ├─ chat/                  POST /chat, conversation history        (Hassan, Abdalla)
 │  │  ├─ rag/                   RAG pipeline: academic and docs modes   (Hassan)
 │  │  ├─ db/                    models, session, Alembic migrations     (Marwa)
@@ -146,7 +148,7 @@ The same checks run in CI on every pull request to `staging` and `main`.
 
 | Person | Area |
 |---|---|
-| Hassan | Login, auth and chat pipeline, repo setup |
+| Hassan | Login, auth and chat pipeline; registration, onboarding and student record; repo setup |
 | Farha | Vector DB and retrieval |
 | Omar | Login screen and two-assistant chat UI |
 | Abdalla | Conversation history and API client |

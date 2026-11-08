@@ -87,7 +87,7 @@ export default function LoginForm() {
       </button>
 
       <p className={styles.status} role="status">
-        {isSubmitting ? "Signing in…" : status}
+        {status}
       </p>
       <aside className={styles.notice}>
         <svg
@@ -104,9 +104,8 @@ export default function LoginForm() {
         </svg>
 
         <p>
-          Signing in does not share your grades. You add your academic
-          record yourself in the next step, or skip it if you only need
-          university procedures.
+          The Academic assistant uses your university record to answer questions
+          about your studies. For university procedures, use the Docs assistant.
         </p>
       </aside>
     </form>

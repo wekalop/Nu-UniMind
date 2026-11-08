@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
 
+    # Email (SMTP with STARTTLS). Empty SMTP_HOST writes emails to the log instead.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = "UniMind <no-reply@unimind.local>"
+
     # LLM and embeddings
     llm_provider: str = ""
     llm_model: str = ""

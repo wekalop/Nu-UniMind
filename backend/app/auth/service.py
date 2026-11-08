@@ -12,6 +12,7 @@ from app.auth.schemas import (
     VerifyCodeRequest,
     VerifyCodeResponse,
 )
+from app.core.email import EmailSender
 from app.core.errors import AppError
 
 UNIVERSITY_DOMAIN = "nu.edu.eg"
@@ -26,6 +27,17 @@ MOCK_LOGIN = LoginResponse(access_token=f"{MOCK_TOKEN_PREFIX}{MOCK_STUDENT_ID}")
 
 def university_email(username: str) -> str:
     return f"{username.lower()}@{UNIVERSITY_DOMAIN}"
+
+
+# Email the 6-digit registration code to the student's university address.
+def send_verification_code(sender: EmailSender, email: str, code: str) -> None:
+    sender.send(
+        email,
+        "Your UniMind verification code",
+        f"Your UniMind verification code is {code}.\n\n"
+        f"It expires in {CODE_TTL_SECONDS // 60} minutes. "
+        "If you did not ask for it, you can ignore this email.",
+    )
 
 
 def login(request: LoginRequest) -> LoginResponse:

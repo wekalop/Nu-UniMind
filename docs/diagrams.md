@@ -5,7 +5,8 @@ GitHub renders the Mermaid blocks below natively. The use case diagram is also p
 
 ## The flow these diagrams show
 
-1. The student logs in. Nothing else works without a valid token.
+1. The student registers (username, emailed code, password) or logs in, then builds their record
+   in onboarding. Nothing else works without a valid token.
 2. The UI has two buttons: **Academic Assistant** and **Docs Assistant**. The student can switch
    between them at any time. Both send the question to the same `POST /chat` endpoint and the same
    RAG pipeline. Only the `mode` value differs.
@@ -114,6 +115,9 @@ sequenceDiagram
 ```mermaid
 classDiagram
     namespace PostgreSQL {
+        class Faculty {
+            +string name
+        }
         class Program {
             +string name
             +int totalCredits
@@ -133,7 +137,13 @@ classDiagram
             +string name
             +string email
             +string passwordHash
-            +bool isSynthetic
+            +string recordSource
+        }
+        class VerificationCode {
+            +string email
+            +string codeHash
+            +datetime expiresAt
+            +int tries
         }
         class Enrollment {
             +string term
@@ -153,6 +163,7 @@ classDiagram
             <<enumeration>>
             ACADEMIC
             DOCS
+            AUTO
         }
     }
 
@@ -173,6 +184,9 @@ classDiagram
 
     namespace Services {
         class AuthService {
+            +requestCode(username)
+            +verifyCode(username, code) registrationToken
+            +setPassword(registrationToken, password) JWT
             +login(email, password) JWT
             +verifyToken(token) studentId
         }
@@ -194,6 +208,7 @@ classDiagram
         }
     }
 
+    Faculty "1" --> "*" Program : offers
     Program "1" --> "*" Curriculum
     Curriculum "*" --> "*" Course : includes
     Course "*" --> "*" Course : prerequisite
@@ -206,6 +221,8 @@ classDiagram
 
     Document "1" --> "*" DocumentChunk
 
+    AuthService ..> VerificationCode : checks
+    AuthService ..> Student : creates
     ChatApi --> AuthService : verifies token
     ChatApi --> RagPipeline : calls
     ChatApi ..> Message : saves

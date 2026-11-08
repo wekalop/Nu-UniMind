@@ -2,13 +2,14 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  color: var(--navy);
+  color: var(--surface);
 }
 
 .mark {
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  color: var(--navy);
   width: 40px;
   height: 40px;
   border-radius: var(--radius-sm);

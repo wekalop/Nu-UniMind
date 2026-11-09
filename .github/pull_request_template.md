@@ -1,5 +1,5 @@
 <!-- Title: type(area): imperative summary   e.g. feat(rag): add docs mode retrieval -->
-<!-- Target branch: `staging` (features/fixes) or `main` (releases and hotfixes only) -->
+<!-- Target branch: the story branch (sub-tasks), `staging` (stories) or `main` (releases and hotfixes only) -->
 
 ## What changed
 
@@ -11,7 +11,7 @@
 
 ## Checklist
 
-- [ ] Branch is `type/area-short-name` and targets `staging`
+- [ ] Sub-task PRs target their story branch; story PRs target `staging`
 - [ ] Tests added or updated for my folder
 - [ ] `ruff check`, `pytest`, `npm run lint` and `npm run typecheck` pass locally
 - [ ] New settings added to `config.py` and every `*.env.example`

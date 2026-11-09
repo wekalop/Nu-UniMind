@@ -1,10 +1,33 @@
 """ORM models.
 
-Import every model module here so Alembic autogenerate sees all tables, for example:
-
-    from app.db.models.student import Student  # noqa: F401
+Import every model module here so Alembic autogenerate sees all tables.
 """
 
 from app.db.base import Base
+from app.db.models.catalog import (
+    Course,
+    CoursePrerequisite,
+    Curriculum,
+    CurriculumCourse,
+    Faculty,
+    Program,
+    Requirement,
+)
+from app.db.models.conversation import Conversation, Message
+from app.db.models.student import Enrollment, Student, StudentCredential
 
-__all__ = ["Base"]
+__all__ = [
+    "Base",
+    "Conversation",
+    "Course",
+    "CoursePrerequisite",
+    "Curriculum",
+    "CurriculumCourse",
+    "Enrollment",
+    "Faculty",
+    "Message",
+    "Program",
+    "Requirement",
+    "Student",
+    "StudentCredential",
+]

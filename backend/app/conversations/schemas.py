@@ -1,22 +1,13 @@
-"""Request and response models for the conversation history API."""
+"""Pydantic response models for conversation history."""
 
 from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Mode = Literal["academic", "docs"]
+from app.assistant.chat.schemas import Mode, Source
+
 Role = Literal["user", "assistant"]
-
-
-class Source(BaseModel):
-    """A document passage an assistant answer was based on."""
-
-    title: str = Field(examples=["Academic Bylaws, Article 14: Prerequisites and credit load"])
-    page: int = Field(ge=1, examples=[12])
-    version: str = Field(examples=["2023"])
-    excerpt: str | None = None
-    document_id: str | None = None
 
 
 class Message(BaseModel):

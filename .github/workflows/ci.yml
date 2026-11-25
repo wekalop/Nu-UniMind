@@ -1,8 +1,8 @@
 name: CI
 
 on:
+  # Every PR, including sub-task branches merging into a story branch.
   pull_request:
-    branches: [staging, main, "AA/**"]
   push:
     branches: [staging, main]
 
@@ -19,7 +19,7 @@ jobs:
         working-directory: backend
     services:
       db:
-        image: pgvector/pgvector:pg16
+        image: postgres:16
         env:
           POSTGRES_USER: unimind
           POSTGRES_PASSWORD: unimind

@@ -3,8 +3,8 @@
 from fastapi import APIRouter, Depends
 
 from app.auth.dependencies import get_current_student_id
-from app.chat import service
-from app.chat.schemas import ChatRequest, ChatResponse
+from app.assistant.chat import service
+from app.assistant.chat.schemas import ChatRequest, ChatResponse
 from app.core.errors import ErrorResponse
 
 router = APIRouter(prefix="/chat", tags=["chat"])

@@ -65,7 +65,8 @@ Nu-UniMind/
 │  ├─ app/auth/             registration, login, JWT, own-record Hassan
 │  ├─ app/catalog/          faculties, majors, courses          Hassan
 │  ├─ app/records/          the student's self-entered record   Hassan
-│  ├─ app/assistant/chat/   POST /chat, conversation history    Hassan (Abdalla: history)
+│  ├─ app/assistant/chat/   POST /chat                           Hassan
+│  ├─ app/conversations/    GET /conversations, history          Abdalla
 │  ├─ app/assistant/rag/    RAG pipeline: academic / docs modes Hassan
 │  ├─ app/db/               models, session, Alembic migrations Marwa
 │  ├─ app/assistant/vector/ VectorStore: ingest and search      Farha

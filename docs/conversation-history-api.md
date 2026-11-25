@@ -25,9 +25,9 @@ the contract those subtasks build on.
   **404 Not Found**, not 403, so the API does not reveal that the conversation exists.
 - Missing, invalid or expired tokens return **401 Unauthorized**.
 
-> Current implementation note: the repository ships a temporary token stub and an in-memory
-> repository so the endpoints and tests work before Marwa's PostgreSQL models and Hassan's JWT
-> dependency are merged. See section 9.
+> Current implementation note: the module keeps a fixed dataset in `service.py` and uses the
+> shared `app.auth.dependencies.get_current_student_id` mock until Marwa's PostgreSQL
+> conversation repository and Hassan's verified JWT land. See section 9.
 
 ## 3. Routes
 
@@ -124,9 +124,9 @@ the UI to show a numbered card and, later, open the document.
 | `excerpt` | string or null | no | The passage the answer used. The UI shows it under the title. |
 | `document_id` | string or null | no | Stable id used to open the document in a later subtask. |
 
-The current `/chat` mock in Hassan's API contract has `title`, `page` and `version` only. The
-history contract asks for `excerpt` and `document_id` as optional additions so existing responses
-stay valid.
+History reuses the `Source` model from `app.assistant.chat.schemas`, so live chat and history
+cannot drift: `title`, `page` and `version` are required, and `excerpt` and `document_id` are
+optional.
 
 ## 5. Ordering
 
@@ -173,24 +173,28 @@ All failures use the project error format:
 
 | Dependency | Owner | Needed for |
 |---|---|---|
-| `Conversations` and `Messages` tables, with `Sources` JSON | Marwa | Replace the in-memory repository. |
+| `Conversations` and `Messages` tables, with `Sources` JSON | Marwa | Replace the fixed data in `service.py`. |
 | `Conversations.Student_ID` index and `ON DELETE CASCADE` on messages | Marwa | Correct ownership queries and clean deletes. |
-| `get_current_student_id` from the verified JWT | Hassan | Replace the temporary token stub. |
-| Source shape shared with `/chat` | Hassan | Keep history sources identical to live chat sources. |
+| `get_current_student_id` from the verified JWT | Hassan | Replace the shared mock token dependency. |
+| Source shape shared with `/chat` | Hassan | History reuses `app.assistant.chat.schemas.Source`. |
 | Sidebar and source-card components | Omar | Consume the routes in this document. |
 
 ## 9. Current implementation status
 
-This slice is deliberately contract-complete but storage-stubbed:
+This slice is contract-complete but storage-stubbed, and follows staging's module contract:
 
-- `backend/app/conversations/repository.py` contains a fixed in-memory dataset and a
-  `ConversationRepository` protocol. The route and service code already use the final shape.
-- `backend/app/conversations/dependencies.py` maps `Bearer mock-<student_id>` to a student id. This
-  is **temporary** and must be replaced by Hassan's JWT dependency.
+- `backend/app/conversations/service.py` holds the fixed dataset and the history logic. It is plain
+  Python with no FastAPI imports, like `catalog/service.py` and `records/service.py`.
+- `router.py` uses the shared `app.auth.dependencies.get_current_student_id` dependency, so history
+  authenticates exactly like `/chat`, `/catalog` and `/records`. The dependency is still the mock
+  `Bearer mock-<student_id>` token and is replaced by the verified JWT later.
+- `schemas.py` reuses `Mode` and `Source` from `app.assistant.chat.schemas`, so a source card has the
+  same shape in live chat and history.
 - Tests cover ownership, ordering, pagination, mode filtering, empty history, messages and sources.
+- `docs/openapi.json` is regenerated, so the contract test includes both history routes.
 
-When Marwa's models and migrations land, only the repository implementation changes: the router,
-schemas, service and tests stay the same.
+When the PostgreSQL conversation repository lands, only `service.py` changes: the router, schemas
+and tests stay the same.
 
 ## 10. Acceptance criteria mapping
 

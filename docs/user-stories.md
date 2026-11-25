@@ -1,230 +1,307 @@
-# UniMind: Parent User Stories (Phase 1)
+# UniMind: Parent User Stories
 
-Paste each story below into its own GitHub issue, labelled `type:story` with the `Phase 1`
-milestone. Its sub-issues come later.
+These stories cover the whole project. Paste each story into its own GitHub issue, labelled `type:story`, and put it on the project board. Create each sub-task as a sub-issue, labelled `type:task`, and group them into milestones (Foundation, Core flow, Polish and release).
 
-All five stories follow the same chat flow: the student logs in, picks **Academic Assistant** or
-**Docs Assistant**, and asks a question. `POST /chat` runs one RAG pipeline; only `mode` differs.
-See [diagrams.md](diagrams.md).
+The project is done when every sub-task in every story is done. Together they build the whole product in the UI design.
+
+**Flow all stories share:**
+1. The student registers with their university username (for example `h.medhat2446`). UniMind emails a verification code to `h.medhat2446@nu.edu.eg`, the student enters it and sets a password, and is signed in.
+2. The student builds their academic record: faculty, then a major in that faculty and its curriculum version, then the courses they took with term and grade. Credit hours come from the catalog. They can also use a sample record, or skip if they only need procedures.
+3. The student picks the Academic Assistant or the Docs Assistant (switch any time), or lets UniMind choose, and every question goes to `POST /chat {token, mode, question}` and one RAG pipeline.
+   - **Docs mode:** search the Vector DB for procedure documents, send the chunks to the LLM.
+   - **Academic mode:** read the student's record from PostgreSQL, use it to search the Vector DB for the applicable bylaws, send the question, the record and the bylaw chunks to the LLM.
+   - **Auto mode:** UniMind picks the sources itself, and one answer can use both.
+4. The student also uses the Home dashboard, My Academics (graduation audit, what-if plans), University Procedures pages and conversation history.
+
+**Ownership rules**
+- Farha owns everything about the Vector DB (setup, ingestion, embeddings, chunking, search, filters) and extracting structured data from the source documents.
+- Hassan owns registration and auth: verification codes, email sending, password hashing, JWT, token verification, own-record rule, plus the catalog and record endpoints and the registration and onboarding screens. Marwa provides the student, credential and catalog tables.
 
 ---
 
-# Chat API and RAG Pipeline
+# Login, Auth and Chat Pipeline
 
-**Owner:** Hassan · **Labels:** `type:story` `area:assistant` `area:rag` · **Reviewer:** Farha
+**Owner:** Hassan · **Labels:** `type:story` `area:auth` `area:assistant` · **Reviewer:** Farha
 
-As a developer, I need to implement the **Chat API and RAG pipeline** for UniMind that takes a
-student's question and the selected assistant, gathers the right context, and streams back an
-answer built only from that context, with its sources.
+As a developer, I need to implement **secure login and the chat pipeline** for UniMind that allows a student to sign in, and then ask a question in Academic or Docs mode and receive a clear answer with sources.
 
-The feature will be developed incrementally. First, UniMind will expose `POST /chat` with
-`{ mode, question }`, protected by the login token, with a published API contract and mock
-responses so the frontend can start right away. Then it will run the Docs branch of the pipeline:
-search the Vector DB for procedure documents and send the chunks to the LLM. After that, it will
-run the Academic branch: read the student's data, search the Vector DB for the bylaws that apply
-to that student, and send the question, student data and bylaw chunks to the LLM. Finally, it will
-stream the answer, save each message, and say so plainly when the retrieved sources do not cover
-the question.
+The feature will be developed incrementally. First, UniMind will expose a published API contract with mock answers so the frontend can start right away. Then it will add login and token verification. After that, it will protect `POST /chat`, add mode routing and the LLM client, connect the student record and Vector DB search, stream the answer and save each message. Then it will refuse to guess when nothing relevant is found, and be hardened for release. Finally, automatic mode routing, the graduation audit engine and the what-if planner complete it.
 
 The final flow should be:
 
 ```
-Student asks a question (mode: academic | docs)
+Student signs in (email + password)
         ↓
-POST /chat (verify token, read student_id)
+POST /auth/login → JWT
+        ↓
+POST /chat {token, mode, question}
+        ↓
+Verify token, read student id
         ↓
 RAG Pipeline
         ↓
 ┌───────────────────────────────┐
 ↓                               ↓
-Academic mode               Docs mode
-(student data from          (procedure documents
- PostgreSQL + bylaws         from the Vector DB)
- from the Vector DB)
+Academic mode                   Docs mode
+(student record → bylaw search) (procedure search)
 ↓                               ↓
 └───────────────────────────────┘
         ↓
-LLM answers from the given context only
+LLM answers from the retrieved context only
         ↓
-Save message · Stream answer with sources
+Answer + sources, saved and streamed
 ```
+
+**Sub-tasks**
+
+1. Repo setup: FastAPI project skeleton, folders, `.env` settings, CI that runs the tests.
+2. API contract: OpenAPI for `/auth/login` and `/chat`, with mock responses, shared with Omar and Abdalla.
+3. `POST /auth/login`: check the email and the password hash, return a JWT.
+4. Token verification dependency: reject missing, invalid and expired tokens, and read the student id from the token.
+5. Own-record rule: every student-data endpoint uses the token's student id, with an automated test that proves another student's data is unreachable.
+6. `POST /chat` skeleton: protected by the token, validates `{mode, question}`, returns the mock answer.
+7. RAG pipeline with mode routing: academic reads the student record first, docs does not. Calls `getStudentData` (Marwa) and `VectorStore.search` (Farha).
+8. LLM client and prompt builder: the prompt contains only the question, the student record and the retrieved chunks, and the answer carries its sources.
+9. Streaming and saving: stream the answer to the client, save the question and the answer to the conversation.
+10. Hardening: no-result handling ("not found in the sources"), tests for both modes and invalid tokens, error format, logging and rate limiting.
+11. Automatic mode: `mode: "auto"` picks Academic, Docs or both for each question, and one answer combines both sources with separate sections. Measured on a routing test set.
+12. Graduation audit engine: from the student record and the curriculum rules, compute each requirement group (complete, in progress, remaining, unresolved), credits and GPA, each tied to its source.
+13. What-if planner: apply a change (postpone, drop, add a summer term) to the plan and show the term-by-term result and the graduation term, without changing the saved record.
 
 **Acceptance Criteria**
 
-- `POST /chat` rejects requests without a valid token.
-- The `student_id` always comes from the token, never from the request body.
-- `mode` must be `academic` or `docs`; any other value returns a clear validation error.
-- Docs mode searches only procedure documents; Academic mode searches only bylaws.
-- Academic mode reads the student's program, curriculum version, courses and grades before searching, and uses them to filter the bylaws.
-- The answer streams to the client as it is generated.
-- Every answer returns the sources it used, and the question and answer are saved to the conversation.
-- When no retrieved source supports an answer, the assistant says so instead of guessing.
-- The API contract with mock responses is available in Week 1.
+- Students sign in and receive a token, wrong credentials return a clear error, and invalid or expired tokens are rejected on every protected endpoint.
+- The student id always comes from the token, never from the request body.
+- A student can never read another student's record, and an automated test proves it.
+- The mode decides the path: academic reads the student record first, docs does not.
+- The LLM receives only the question, the student record (academic mode) and the retrieved chunks.
+- Every answer returns its sources, and when nothing relevant is found the assistant says so instead of guessing.
+- The answer streams to the client, and the question and answer are saved to the conversation.
+- The API contract with mock responses is available early, so the frontend is never blocked.
+- Failures return a clear error format and are logged, and the endpoints are rate limited.
 
 ---
 
-# Vector DB Ingestion and Retrieval
+# Registration, Onboarding and Student Record
 
-**Owner:** Farha · **Labels:** `type:story` `area:rag` · **Reviewer:** Marwa
+**Owner:** Hassan · **Labels:** `type:story` `area:auth` `area:web` `area:db` · **Reviewer:** Farha
 
-As a developer, I need to implement **Vector DB ingestion and retrieval** for UniMind so that the
-RAG pipeline can find the bylaw passages that apply to a student and the procedure documents that
-answer a request.
+As a developer, I need to implement **registration with email verification and onboarding** for UniMind that allows a student to prove they belong to the university with their university email, create a password, and build their own academic record from the faculty, major and course catalog.
 
-The feature will be developed incrementally. First, UniMind will collect curated bylaws and 3 to 5
-procedure documents and define the `VectorStore` interface with a stub returning fixed chunks.
-Then an ingestion script will parse each document, tag it with its kind, program, version and
-effective date, split it into chunks, embed them and store them in the Vector DB. After that,
-`search(kind, query, filters)` will return the most relevant chunks for a kind, filtered by
-program and curriculum version for bylaws. Finally, a test set and scoring script will measure
-retrieval quality before the demo.
+The feature will be developed incrementally. First, the backend will send a verification code to `<username>@nu.edu.eg`, check it, and let the student set a password. Then it will store the codes and serve the catalog and the student's record. After that, the registration and onboarding screens will be built on the typed client. Finally, password reset, transcript upload, editing the record, answer feedback and the Home, My Academics and University Procedures pages complete the UI design.
 
 The final flow should be:
 
 ```
-Bylaws and procedure documents
+Student enters username (h.medhat2446)
         ↓
-Ingestion script (parse, tag, chunk, embed)
+POST /auth/register/request-code → code emailed to h.medhat2446@nu.edu.eg
         ↓
-Vector DB (chunks with kind, program, version, effective date)
+POST /auth/register/verify → registration token
         ↓
-VectorStore.search(kind, query, filters)
+POST /auth/register/password → JWT (signed in)
+        ↓
+Onboarding: GET /catalog/faculties → majors of that faculty → courses of that major and version
+        ↓
+PUT /me/record (courses with term, grade and status)
+        ↓
+Chat screen
+```
+
+**Sub-tasks**
+
+1. Registration API: `request-code`, `verify` and `password` endpoints. The username allows only letters, digits, `.` and `_`, and the address is always `<username>@nu.edu.eg`. Codes are 6 digits, stored hashed, expire after 10 minutes, allow 5 wrong tries, and can be resent after a cooldown. Setting the password signs the student in.
+2. Email sender: send the verification code through an SMTP provider set in `.env`, behind one `EmailSender` interface. In development the code is written to the log instead. Test delivery to `@nu.edu.eg` early.
+3. Verification codes table: email, hashed code, expiry, tries and last sent time, with its migration.
+4. Catalog endpoints: faculties, the majors of a faculty, and the courses of a major and curriculum version with credit hours, read from the catalog tables Marwa seeds.
+5. Record endpoint: save the student's faculty, major, curriculum version and courses (term, grade, status) from onboarding, marked as self-entered, and validated against the catalog.
+6. Typed client for the registration, catalog and record endpoints, generated from the contract.
+7. Registration screens: username with the fixed `@nu.edu.eg` suffix, the code screen with resend and expiry, the password screen, clear errors for a wrong or expired code, and a "Create an account" link on the sign-in screen.
+8. Onboarding screens: faculty, then the majors of that faculty and the curriculum version, then the courses with term, grade and credits, plus "Use a sample record" and "Skip".
+9. Password reset: request a code by username, verify it and set a new password, reusing the registration code flow.
+10. Edit my record: a profile page to add, change or remove courses each term, saved through the record endpoint.
+11. Home dashboard with the question box, My Academics and University Procedures cards. Its degree progress, GPA and next step come from the graduation audit engine (Login, Auth and Chat Pipeline, sub-task 12), so it is built after it.
+12. My Academics pages: graduation audit and what-if plans.
+13. University Procedures pages: the services catalog and the procedure detail page.
+14. Transcript upload screen: upload an unofficial transcript PDF, show the courses Farha's parser found, let the student fix or remove each one, then save them through the record endpoint.
+15. Answer feedback: the "Report a problem with this answer" link, an endpoint that saves the report with the question, answer and sources, and a way for the team to review the reports.
+
+**Acceptance Criteria**
+
+- A student registers with only their username, receives a code at `<username>@nu.edu.eg`, and cannot set a password without the correct code.
+- Codes expire, are stored hashed, are limited in tries and resends, and a username with other characters is rejected.
+- After setting a password the student is signed in and lands on onboarding.
+- Onboarding shows majors only for the chosen faculty and courses only for the chosen major and version, with credit hours filled in.
+- A saved record only contains courses from the catalog, uses the token's student id, and is marked self-entered or sample.
+- A student can upload a transcript and confirm the courses before they are saved.
+- A report on an answer is saved with the question, answer and sources.
+- The screens follow the UniMind UI design, work at phone width and by keyboard.
+
+---
+
+# Vector DB, Retrieval and Catalog Extraction
+
+**Owner:** Farha · **Labels:** `type:story` `area:rag` · **Reviewer:** Marwa
+
+As a developer, I need to implement a **Vector DB and Retrieval capability** for UniMind that stores bylaws and procedure guides and returns the right chunks, with their sources, for any question, and to turn the bylaws into the structured catalog the onboarding screens use.
+
+The feature will be developed incrementally. First, UniMind will run the Vector DB and a curated set of bylaw and procedure documents will be collected. Then an ingestion script will parse, tag, chunk and embed each document with its type, program, version and effective date, and a second script will extract the faculties, majors, courses and credit hours from the bylaws into a seed file. After that, `VectorStore.search(kind, query, filters)` will return the best chunks, filtered by program and curriculum version for bylaws. Then a test set and a scoring script will measure retrieval quality. Finally, transcript parsing, the bylaws of every other program and the procedures catalog data complete it.
+
+The final flow should be:
+
+```
+Bylaws and procedure guides
         ↓
 ┌───────────────────────────────┐
 ↓                               ↓
-kind = bylaw                kind = procedure
-(filtered by program        (all procedure
- and curriculum version)     documents)
+Ingestion script                Catalog extraction
+(parse, tag, chunk, embed)      (faculties, majors, courses, credits)
 ↓                               ↓
-└───────────────────────────────┘
+Vector DB (versioned chunks)    Seed file → PostgreSQL (Marwa)
+↓
+VectorStore.search(kind, query, filters)
         ↓
 Chunks with source, page and version → RAG Pipeline
 ```
 
+**Sub-tasks**
+
+1. Choose and run the Vector DB with the project, reachable from the API, with its compose entry.
+2. `VectorStore.search` stub with fixed data and the final shape, delivered early to Hassan.
+3. Collect and clean the bylaw documents for the one program and curriculum.
+4. Collect and clean the procedure guides (transcript, enrollment certificate, withdrawal and others).
+5. Ingestion script: parse the files, then chunk them with a sensible size and overlap.
+6. Tagging: type, program, curriculum version, effective date, document title and page on every chunk.
+7. Embeddings: choose the embedding model, embed the chunks, and store them.
+8. Real `VectorStore.search` with filters (kind, program, curriculum version) that returns the chunks with their sources.
+9. Versioning: a new document version keeps the old one, and search returns the version in effect.
+10. Retrieval test set (at least 20 questions), scoring script, and a documented way to add or update documents.
+11. Catalog extraction: a script that reads the bylaws and writes faculties, majors, curriculum versions, courses, credit hours and prerequisites to a seed file for Marwa, with each entry pointing to its bylaw page, and a check that flags entries it could not read. Computer Science first.
+12. Transcript upload: parse an unofficial transcript PDF into courses, terms and grades, matched to catalog codes, for the student to confirm before saving.
+13. More programs: ingest and extract the bylaws of the other faculties and majors, with their curriculum versions.
+14. Procedures catalog data: the list of services from the procedure guides, with category, office and a "guide available" or "instructions missing" flag.
+
 **Acceptance Criteria**
 
-- Every chunk is stored with its document title, kind (`bylaw` or `procedure`), program, version, effective date and page.
-- Re-running ingestion does not create duplicate chunks.
-- Ingesting a new version of a document keeps the old one, and search returns the version in effect.
-- `search` with `kind = bylaw` returns only chunks for the student's program and curriculum version.
-- `search` with `kind = procedure` never returns bylaw chunks, and the reverse.
-- Each result includes the information needed for a source card: title, page, version and a text excerpt.
-- All code uses the `VectorStore` interface and the name "Vector DB"; no product name appears in code, labels or docs.
-- A test set of 15 to 20 questions reports retrieval accuracy, and most questions pass before the demo.
+- The Vector DB starts with the project and is reachable from the API.
+- Documents are ingested with type, program, version and effective date.
+- Ingesting a new version keeps the old one, and search returns the version in effect.
+- Bylaw search returns only chunks that apply to the student's program and curriculum version.
+- Procedure search returns the chunks of the matching service guide.
+- Every result carries its document title, page and version, so the UI can show a source.
+- `VectorStore.search` is available early as a stub with fixed data, so the pipeline is never blocked.
+- The catalog seed file matches the bylaws, every course has its credit hours, and entries the script could not read are listed for manual review.
+- A test set of at least 20 questions reports retrieval accuracy, and the score does not drop when documents or search settings change.
+- Adding or updating a document is a documented, repeatable script.
 
 ---
 
-# Login and Two-Button Chat UI
+# Login Screen and Two-Assistant Chat UI
 
 **Owner:** Omar · **Labels:** `type:story` `area:web` · **Reviewer:** Hassan
 
-As a developer, I need to implement the **login screen and the two-button chat UI** for UniMind
-so that students can sign in, choose Academic Assistant or Docs Assistant, and ask questions on a
-laptop or phone.
+As a developer, I need to implement the **Login Screen and Chat UI** for UniMind that allows a student to sign in, switch between the Academic Assistant and the Docs Assistant, and read answers on a laptop or phone.
 
-The feature will be developed incrementally. First, UniMind will have a Next.js app shell with a
-login page, token storage, protected routes and a typed API client, working against mock
-responses. Then it will provide the chat screen with the **Academic Assistant** and **Docs
-Assistant** buttons, showing which one is active. After that, it will send each question to
-`POST /chat` with the selected mode and render the answer as it streams in. Finally, loading,
-empty and error states, phone layout and accessibility will be added so the UI is ready for the
-demo.
+The feature will be developed incrementally. First, UniMind will have a Next.js app shell with the login screen, protected routes and a typed API client, working against mock responses. Then it will add the chat screen with the assistant switch and the message list. After that, it will stream answers and show source cards. Finally, loading, empty and error states, the phone layout and accessibility will be added so the app is ready for real students.
 
 The final flow should be:
 
 ```
-Student opens UniMind
-        ↓
-Login page → POST /auth/login → token stored
+Student signs in
         ↓
 Chat screen
         ↓
 ┌───────────────────────────────┐
 ↓                               ↓
-Academic Assistant          Docs Assistant
-(button)                    (button)
+Academic Assistant              Docs Assistant
 ↓                               ↓
 └───────────────────────────────┘
         ↓
-Question → POST /chat { mode, question }
+Question box → POST /chat with the chosen mode
         ↓
-Streaming answer (source cards from Abdalla's story)
+Streaming answer with source cards
 ```
+
+**Sub-tasks**
+
+1. Next.js app shell, Nile University theme tokens (colours, Poppins, radii) and base layout.
+2. Typed API client from the OpenAPI contract, with mock responses.
+3. Login screen: form, validation, and a clear error for wrong credentials.
+4. Token handling and protected routes: store the token safely, send it with each request, redirect signed-out users, log out.
+5. Chat screen layout: sidebar, message list and question box.
+6. Assistant switch: the Academic Assistant and Docs Assistant buttons, the active one clear without colour alone, and the chosen mode sent with the next question.
+7. Streaming answers rendered as they arrive.
+8. Source cards: numbered sources with title, page and version, opened from the answer.
+9. Loading, empty and error states for login, chat and network failures.
+10. Phone layout, keyboard access, accessibility check, and a final polish pass against the UI design.
 
 **Acceptance Criteria**
 
-- Students can log in; wrong credentials show a clear error.
-- Signed-out users, or users with an expired token, are redirected to the login page.
-- The chat screen shows both buttons, and the active assistant is clearly marked with more than colour alone.
-- Students can switch assistants at any time; the next question is sent with the new mode.
-- Answers render as they stream in, with a visible loading state while waiting.
-- A "Sample record" badge is visible when synthetic data is in use.
-- Loading, empty and error states are shown instead of blank screens.
-- At phone width the layout fits without sideways scrolling, and every control works by keyboard.
-- Screens follow the UniMind UI design and Nile University theme.
+- Students can sign in, wrong credentials show a clear error, and signed-out users are redirected to sign-in.
+- Two buttons, Academic Assistant and Docs Assistant, are always visible, and the active one is clear without relying on colour.
+- Switching assistants keeps the student signed in and sends the chosen mode with the next question.
+- Answers stream as they arrive and show numbered source cards.
+- Loading, empty and error states appear instead of blank screens.
+- At phone width the layout fits and nothing scrolls sideways.
+- Every control works by keyboard.
+- Screens follow the UniMind UI design and the Nile University theme.
 
 ---
 
-# Chat History and Source Cards
+# Conversation History and API Client
 
 **Owner:** Abdalla · **Labels:** `type:story` `area:web` `area:assistant` · **Reviewer:** Omar
 
-As a developer, I need to implement **chat history and source cards** for UniMind, in both the
-backend and the frontend, so that students can reopen earlier conversations and see exactly which
-documents each answer came from.
+As a developer, I need to implement a **Conversation History capability** for UniMind that allows students to reopen past chats, and to give the frontend a reliable, typed connection to the backend.
 
-The feature will be developed incrementally. First, UniMind will define the response shape for
-sources and history and serve it from stub endpoints. Then the backend will store sources with
-each assistant message and expose endpoints to list a student's conversations per mode and load
-one conversation's messages. After that, the frontend will show a source card under each answer
-with the document title, page, version and a short excerpt. Finally, a history panel will list
-past conversations for the active assistant and reopen one in the chat.
+The feature will be developed incrementally. First, the backend will expose endpoints to list and open conversations, with the stored mode and messages. Then the OpenAPI contract and the typed client will cover login, chat and history. After that, the history sidebar will list past conversations and reopen them with their sources. Finally, error handling and contract tests will keep the frontend and backend in sync as both sides keep changing.
 
 The final flow should be:
 
 ```
-Answer returned by POST /chat (with sources)
+Messages saved by POST /chat
         ↓
-Message saved with its sources
+History endpoints (list, open)
         ↓
-┌───────────────────────────────┐
-↓                               ↓
-Source cards                History panel
-(title, page, version,      (conversations listed
- excerpt under the answer)   per assistant mode)
-↓                               ↓
-└───────────────────────────────┘
+OpenAPI contract → typed client
         ↓
-Student opens a source or reopens a conversation
+History sidebar
+        ↓
+Student reopens a conversation with its sources
 ```
+
+**Sub-tasks**
+
+1. Design the history API: routes, response shapes and sources format, agreed with Hassan and Omar.
+2. `GET /conversations`: the student's own conversations, newest first, with the mode and a short title.
+3. `GET /conversations/{id}`: messages with their sources, using Hassan's own-record rule.
+4. Conversation title: generate it from the first question, plus rename and delete a conversation.
+5. Add the history endpoints to the OpenAPI contract and generate the typed client with Omar.
+6. Backend tests: list, open, ownership, and an empty history.
+7. History sidebar: list past conversations with a mode label.
+8. Reopen a conversation: load its messages and source cards into the chat screen, and start a new chat.
+9. Error handling: network and server errors with a clear message and retry, plus loading and empty states for history.
+10. Contract test that fails when the client and the API drift apart, and the final integration check of login, chat and history.
 
 **Acceptance Criteria**
 
-- Every assistant message is stored with the sources it used.
-- `GET` endpoints list the signed-in student's conversations, filtered by mode, newest first, and load one conversation's messages.
-- A student can never list or open another student's conversations, and an automated test proves it.
-- Each answer shows one source card per source, with the document title, page, version and a short excerpt.
-- An answer without sources shows a clear "No source found" note instead of empty cards.
-- The history panel shows only conversations for the active assistant and updates when the student switches.
-- Reopening a conversation shows its messages and source cards exactly as they were.
+- A student can list their own conversations, newest first, with the mode of each.
+- Opening a conversation returns its messages and sources.
+- A student can never open another student's conversation.
+- The OpenAPI contract covers login, chat and history, and the typed client is generated from it.
+- The history sidebar lists conversations and reopens one with its source cards.
+- Network and server errors are shown with a clear message and a retry.
+- A contract test fails when the client and the API drift apart.
 
 ---
 
-# PostgreSQL Schema, Student Records and JWT Auth
+# PostgreSQL Data and Student Records
 
-**Owner:** Marwa · **Labels:** `type:story` `area:db` `area:auth` · **Reviewer:** Abdalla
+**Owner:** Marwa · **Labels:** `type:story` `area:db` · **Reviewer:** Abdalla
 
-As a developer, I need to implement the **PostgreSQL schema, student records and JWT auth** for
-UniMind so that students can log in, the Academic Assistant can read the signed-in student's data,
-and nobody can reach another student's record.
+As a developer, I need to implement the **PostgreSQL data foundation** for UniMind that stores each student's account and record, the faculty, major and course catalog, and the conversations, and gives the other modules one safe way to read them.
 
-The feature will be developed incrementally. First, UniMind will run PostgreSQL in Docker with
-the schema and migrations for programs, curricula, courses, prerequisites, students, enrollments,
-conversations and messages. Then it will seed three clearly labelled synthetic students with their
-courses and grades. After that, it will add `POST /auth/login`, issue a JWT, and provide a shared
-dependency that verifies the token and returns the `student_id`. Finally, it will add
-`StudentRepository.getStudentData(student_id)` for the RAG pipeline and enforce the own-record rule
-everywhere.
+The feature will be developed incrementally. First, UniMind will run PostgreSQL in Docker with the schema and migrations. Then it will add the catalog tables, loaded from Farha's seed file, and the student and credential tables. After that, it will add `StudentRepository.getStudentData` for the RAG pipeline and the credential lookup for Hassan's login. Finally, it will add sample records, backups and deployment settings for release.
 
 The final flow should be:
 
@@ -233,29 +310,37 @@ docker compose up
         ↓
 PostgreSQL (migrations, seed data)
         ↓
-┌───────────────────────────────┐
-↓                               ↓
-Curriculum data             Student records
-(program, curriculum,       (3 synthetic students,
- courses, prerequisites)     enrollments, grades)
-↓                               ↓
-└───────────────────────────────┘
+┌──────────────────┬──────────────────┬──────────────────┐
+↓                  ↓                  ↓                  ↓
+Accounts &         Faculties,         Student records    Conversations &
+verification codes majors, courses    (self-entered)     Messages
+↓                  ↓                  ↓                  ↓
+└──────────────────┴──────────────────┴──────────────────┘
         ↓
-POST /auth/login → JWT → verify token → student_id
+StudentRepository.getStudentData(studentId)
         ↓
-StudentRepository.getStudentData(student_id)
-        ↓
-RAG Pipeline (Academic mode) · Chat history
+Auth, onboarding, Chat API and RAG Pipeline
 ```
+
+**Sub-tasks**
+
+1. Docker Compose for PostgreSQL, environment variables, and a working connection from the API.
+2. Schema design and the class diagram: faculties, programs, curricula, courses, students, enrollments, conversations, messages.
+3. Migrations (Alembic) for all tables, with a clean reset command.
+4. Credentials table: student email and password hash, ready for Hassan's login and registration.
+5. Catalog seed: load faculties, majors, curriculum versions, courses with credit hours and prerequisites from Farha's seed file (Computer Science first).
+6. Sample records: three clearly labelled sample students (on track, missing a prerequisite, close to graduating), used by "Use a sample record" and the demo.
+7. `StudentRepository.getStudentData` stub with fixed data, delivered early to Hassan.
+8. Real `getStudentData`: program, curriculum version, courses and grades for the given student id, using the curriculum version the student follows.
+9. Conversation and message repository functions used by the chat and history endpoints.
+10. Backup and restore commands, and tests for the repository functions.
 
 **Acceptance Criteria**
 
-- `docker compose up` on a clean clone starts the database, runs migrations and loads seed data with no manual steps.
-- Seed data includes one program, its 2023 curriculum, and about 30 courses with prerequisites.
-- Three synthetic students exist (on track, missing a prerequisite, close to graduating) and are flagged as synthetic.
-- Passwords are stored only as hashes.
-- `POST /auth/login` returns a token for valid credentials and a clear error otherwise; invalid or expired tokens are rejected.
-- `getStudentData` returns the student's program, curriculum version, courses and grades for the signed-in student only.
-- A student can never read another student's record or conversations, and an automated test proves it.
-- Conversations store their mode (`academic` or `docs`), and messages store role, content and sources.
-- Other modules access data only through shared data access functions.
+- `docker compose up` on a clean clone starts PostgreSQL, runs migrations and loads seed data with no manual steps.
+- The schema covers faculties, programs, curricula, courses, accounts, students, enrollments, conversations and messages.
+- The catalog seed matches Farha's file, and sample records are clearly marked as samples.
+- `getStudentData` returns the program, curriculum version, courses and grades for the given student id.
+- Each student gets the curriculum version they follow, not the newest one.
+- `getStudentData` is available early as a stub with fixed data, so the pipeline is never blocked.
+- The database can be backed up and restored, and connection settings come from environment variables, not code.

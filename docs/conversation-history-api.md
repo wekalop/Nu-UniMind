@@ -133,7 +133,7 @@ optional.
 Conversations are sorted by `updated_at` descending, then `id` descending as a tie-breaker.
 `updated_at` is the time of the most recent message. This means a reopened or continued chat moves
 to the top of the sidebar, and it does not require a new database column: it can be calculated from
-`MAX(Messages.Created_At)`.
+`MAX(messages.created_at)`.
 
 ## 6. Errors
 
@@ -173,8 +173,8 @@ All failures use the project error format:
 
 | Dependency | Owner | Needed for |
 |---|---|---|
-| `Conversations` and `Messages` tables, with `Sources` JSON | Marwa | Replace the fixed data in `service.py`. |
-| `Conversations.Student_ID` index and `ON DELETE CASCADE` on messages | Marwa | Correct ownership queries and clean deletes. |
+| `conversations` and `messages` tables, with `sources` JSON | Marwa | Replace the fixed data in `service.py`. |
+| `conversations.student_id` index and `ON DELETE CASCADE` on messages | Marwa | Correct ownership queries and clean deletes. |
 | `get_current_student_id` from the verified JWT | Hassan | Replace the shared mock token dependency. |
 | Source shape shared with `/chat` | Hassan | History reuses `app.assistant.chat.schemas.Source`. |
 | Sidebar and source-card components | Omar | Consume the routes in this document. |

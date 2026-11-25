@@ -73,7 +73,7 @@ Nu-UniMind/
 │  ├─ scripts/              ingestion and seed scripts
 │  └─ tests/<module>/       mirrors app/, each owner tests their own folder
 ├─ data/                    bylaws, procedure documents, synthetic students
-├─ docs/                    architecture.md, diagrams.md, user-stories.md, use-case-diagram.svg
+├─ docs/                    architecture.md, database.md, diagrams.md, user-stories.md, conversation-history-api.md, openapi.json, use-case-diagram.svg
 ├─ docker-compose.yml       base stack: db + backend + frontend Marwa
 └─ docker-compose.override.yml  local dev hot reload (auto-loaded)
 ```

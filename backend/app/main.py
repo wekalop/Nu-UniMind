@@ -8,9 +8,9 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.assistant.chat.router import router as chat_router
 from app.auth.router import router as auth_router
 from app.catalog.router import router as catalog_router
-from app.chat.router import router as chat_router
 from app.core import health
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers

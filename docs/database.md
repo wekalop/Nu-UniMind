@@ -1,0 +1,145 @@
+# UniMind database
+
+PostgreSQL holds the faculty and course catalog, student accounts and records, and saved chats.
+The tables are defined in `backend/app/db/models/` and created by the Alembic migration in
+`backend/app/db/migrations/versions/`. The editable diagram is `docs/SWE_Project.drawio`.
+
+## Diagram
+
+```mermaid
+erDiagram
+    faculties ||--o{ programs : offers
+    programs ||--o{ curricula : has
+    curricula ||--o{ requirements : "has groups"
+    curricula ||--o{ curriculum_courses : includes
+    courses ||--o{ curriculum_courses : "listed in"
+    requirements |o--o{ curriculum_courses : "counts toward"
+    courses ||--o{ course_prerequisites : "needs"
+    courses ||--o{ course_prerequisites : "is needed by"
+    curricula |o--o{ students : "followed by"
+    students ||--|| student_credentials : "logs in with"
+    students ||--o{ enrollments : has
+    courses ||--o{ enrollments : "taken as"
+    students ||--o{ conversations : has
+    conversations ||--o{ messages : contains
+
+    faculties {
+        int id PK
+        string name
+    }
+    programs {
+        int id PK
+        int faculty_id FK
+        string name
+        int total_credits
+    }
+    curricula {
+        int id PK
+        int program_id FK
+        string version
+        date effective_from
+    }
+    requirements {
+        int id PK
+        int curriculum_id FK
+        string name
+        int min_credits
+    }
+    courses {
+        int id PK
+        string code
+        string title
+        int credits
+    }
+    curriculum_courses {
+        int curriculum_id PK, FK
+        int course_id PK, FK
+        int requirement_id FK "optional"
+    }
+    course_prerequisites {
+        int course_id PK, FK
+        int prerequisite_id PK, FK
+    }
+    students {
+        int id PK
+        string student_no "optional"
+        string name "optional"
+        int curriculum_id FK "empty until onboarding"
+        string record_source "self or sample"
+        datetime created_at
+    }
+    student_credentials {
+        int student_id PK, FK
+        string email
+        string password_hash
+    }
+    enrollments {
+        int id PK
+        int student_id FK
+        int course_id FK
+        string term
+        string grade "empty while in progress"
+        string status
+    }
+    conversations {
+        int id PK
+        int student_id FK
+        string mode
+        string title
+        datetime created_at
+    }
+    messages {
+        int id PK
+        int conversation_id FK
+        string role
+        string content
+        json sources
+        datetime created_at
+    }
+```
+
+## Tables
+
+| Table | What it holds |
+|---|---|
+| `faculties` | A faculty, for example Information Technology and Computer Science |
+| `programs` | A major in a faculty, for example BSc Computer Science, with its total credits |
+| `curricula` | One version of a major's study plan (2023, 2024) and the date it took effect |
+| `requirements` | The groups a curriculum needs (Major core, Technical electives) and their minimum credits. The graduation audit counts these. |
+| `courses` | Every course: code, title, credit hours |
+| `curriculum_courses` | Which courses belong to which curriculum, and optionally which requirement group each counts toward |
+| `course_prerequisites` | "`course_id` needs `prerequisite_id` first" |
+| `students` | One row per student, created at registration. The record fields fill in during onboarding. |
+| `student_credentials` | Login email and password hash, kept apart so `getStudentData` never reads a hash |
+| `enrollments` | One row for each course a student took, is taking or withdrew from |
+| `conversations` | One saved chat, with its mode (`academic`, `docs` or `auto`) |
+| `messages` | The messages of a chat, with the sources shown as source cards |
+
+## Rules the database enforces
+
+- A student has one login, and a login email is unique.
+- A student cannot take the same course twice in the same term.
+- `status` is `completed`, `in_progress` or `withdrawn`. `mode` is `academic`, `docs` or `auto`. `role` is `user` or `assistant`.
+- A course appears once per curriculum, so it counts toward at most one requirement group.
+- A requirement group must belong to the same curriculum as the course it is attached to.
+- A course cannot be its own prerequisite.
+- Deleting a student deletes their login, record and chats. Deleting a chat deletes its messages.
+- A student's chat list is read newest first through the index on `(student_id, created_at)`.
+
+## Differences from the class diagram
+
+`docs/diagrams.md` shows `email` and `passwordHash` on `Student`. The user story (sub-task 4) asks for a
+separate credentials table, so they live in `student_credentials`. Other differences:
+
+- `Curriculum ↔ Course "includes"` is the table `curriculum_courses`. It also carries the optional
+  requirement group, which the diagram does not show.
+- `requirements` is new. The graduation audit needs the groups, and the catalog does not provide them yet.
+- `students.name`, `curriculum_id` and `record_source` are empty at registration, because the
+  student only gives a username and a password. They fill in during onboarding.
+- `student_no` (the university number) is optional. Registration does not ask for it.
+- `VerificationCode` is not here. Hassan creates that table with his registration code.
+
+## Not covered yet
+
+- Course offerings per term (needed for what-if plans), saved what-if plans and answer feedback reports.
+  No story assigns their tables yet.

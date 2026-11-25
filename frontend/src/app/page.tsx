@@ -1,18 +1,15 @@
-import { env } from "@/lib/env";
+import AuthLayout from "@/components/AuthLayout";
+import LoginForm from "@/components/LoginForm";
+import LoginIntroduction from "@/components/LoginIntroduction";
 
 import styles from "./page.module.css";
 
 export default function HomePage() {
   return (
-    <main className={styles.main}>
+    <AuthLayout introduction={<LoginIntroduction />}>
       <div className={styles.card}>
-        <span className={styles.mark} aria-hidden>
-          U
-        </span>
-        <h1 className={styles.title}>UniMind</h1>
-        <p className={styles.subtitle}>Your AI university companion. Workspace coming soon.</p>
-        <span className={styles.badge}>env: {env.appEnv}</span>
+        <LoginForm />
       </div>
-    </main>
+    </AuthLayout>
   );
 }

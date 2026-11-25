@@ -3,7 +3,7 @@
 Plain Python, no FastAPI imports, callable from tests and other modules.
 """
 
-from app.chat.schemas import ChatRequest, ChatResponse, Mode, Source
+from app.assistant.chat.schemas import ChatRequest, ChatResponse, Mode, Source
 
 MOCK_ANSWERS: dict[Mode, ChatResponse] = {
     "academic": ChatResponse(

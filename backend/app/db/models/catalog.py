@@ -1,0 +1,104 @@
+"""Catalog tables: faculties, majors, curricula and courses.
+
+Loaded from Farha's seed file. Read-only for students.
+"""
+
+from datetime import date
+
+from sqlalchemy import CheckConstraint, ForeignKey, ForeignKeyConstraint, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+
+
+class Faculty(Base):
+    __tablename__ = "faculties"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(150), unique=True)
+
+
+class Program(Base):
+    """A major, for example BSc Computer Science."""
+
+    __tablename__ = "programs"
+    __table_args__ = (
+        UniqueConstraint("faculty_id", "name"),
+        CheckConstraint("total_credits > 0", name="total_credits_positive"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    faculty_id: Mapped[int] = mapped_column(ForeignKey("faculties.id"))
+    name: Mapped[str] = mapped_column(String(150))
+    total_credits: Mapped[int]
+
+
+class Curriculum(Base):
+    """One version of a program's study plan, for example 2023."""
+
+    __tablename__ = "curricula"
+    __table_args__ = (UniqueConstraint("program_id", "version"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    program_id: Mapped[int] = mapped_column(ForeignKey("programs.id"))
+    version: Mapped[str] = mapped_column(String(20))
+    effective_from: Mapped[date]
+
+    program: Mapped[Program] = relationship()
+
+
+class Requirement(Base):
+    """A requirement group of one curriculum, for example Technical electives (15 credits)."""
+
+    __tablename__ = "requirements"
+    __table_args__ = (
+        UniqueConstraint("curriculum_id", "name"),
+        # Lets curriculum_courses prove a course's group belongs to the same curriculum.
+        UniqueConstraint("id", "curriculum_id"),
+        CheckConstraint("min_credits >= 0", name="min_credits_not_negative"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    curriculum_id: Mapped[int] = mapped_column(ForeignKey("curricula.id"))
+    name: Mapped[str] = mapped_column(String(150))
+    min_credits: Mapped[int]
+
+
+class Course(Base):
+    __tablename__ = "courses"
+    __table_args__ = (CheckConstraint("credits > 0", name="credits_positive"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(30), unique=True)
+    title: Mapped[str] = mapped_column(String(200))
+    credits: Mapped[int]
+
+
+class CurriculumCourse(Base):
+    """A course that belongs to a curriculum, optionally counted in one requirement group.
+
+    One row per (curriculum, course), so a course counts toward at most one group.
+    `requirement_id` is empty when the catalog does not say which group the course is in.
+    """
+
+    __tablename__ = "curriculum_courses"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["requirement_id", "curriculum_id"],
+            ["requirements.id", "requirements.curriculum_id"],
+        ),
+    )
+
+    curriculum_id: Mapped[int] = mapped_column(ForeignKey("curricula.id"), primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), primary_key=True)
+    requirement_id: Mapped[int | None]
+
+
+class CoursePrerequisite(Base):
+    """`course_id` needs `prerequisite_id` first."""
+
+    __tablename__ = "course_prerequisites"
+    __table_args__ = (CheckConstraint("course_id <> prerequisite_id", name="not_its_own"),)
+
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), primary_key=True)
+    prerequisite_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), primary_key=True)

@@ -37,10 +37,10 @@ RAG pipeline; only the `mode` differs.
 │  │  ├─ auth/                  registration, login, JWT, own-record    (Hassan)
 │  │  ├─ catalog/               faculties, majors, courses              (Hassan)
 │  │  ├─ records/               the student's self-entered record       (Hassan)
-│  │  ├─ chat/                  POST /chat, conversation history        (Hassan, Abdalla)
-│  │  ├─ rag/                   RAG pipeline: academic and docs modes   (Hassan)
+│  │  ├─ assistant/chat/        POST /chat, conversation history        (Hassan, Abdalla)
+│  │  ├─ assistant/rag/         RAG pipeline: academic and docs modes   (Hassan)
 │  │  ├─ db/                    models, session, Alembic migrations     (Marwa)
-│  │  └─ vector/                VectorStore: ingest and search          (Farha)
+│  │  └─ assistant/vector/      VectorStore: ingest and search          (Farha)
 │  ├─ scripts/                  one-off scripts (ingestion, seeding)
 │  └─ tests/                    mirrors app/ - each owner tests their folder
 ├─ frontend/                    Next.js frontend                        (Omar, Abdalla)

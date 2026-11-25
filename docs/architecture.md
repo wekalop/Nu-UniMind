@@ -20,12 +20,12 @@ One FastAPI app, split into modules by folder. No microservices, no queues.
 | Module | Responsibility |
 |---|---|
 | `auth/` | Registration with emailed codes, `POST /auth/login`, JWT issue and verification, own-record rule |
-| `chat/` | `POST /chat`, streaming, saving messages, conversation history |
+| `assistant/chat/` | `POST /chat`, streaming, saving messages, conversation history |
 | `catalog/` | Faculties, majors and courses for onboarding |
 | `records/` | The student's self-entered record |
-| `rag/` | `RagPipeline.answer(question, mode, student_id)` with the Academic and Docs branches |
+| `assistant/rag/` | `RagPipeline.answer(question, mode, student_id)` with the Academic and Docs branches |
 | `db/` | PostgreSQL models, session, migrations, `StudentRepository` |
-| `vector/` | `VectorStore.search(kind, query, filters)` and `ingest(file, metadata)` over the Vector DB |
+| `assistant/vector/` | `VectorStore.search(kind, query, filters)` and `ingest(file, metadata)` over the Vector DB |
 
 PostgreSQL holds accounts, verification codes, the faculty and course catalog, student records and conversations. The Vector DB holds bylaw and procedure
 chunks. Code only reaches the Vector DB through `VectorStore`, and never names a specific product.
@@ -41,7 +41,7 @@ so they have no `router.py`:
 | `schemas.py` | Pydantic request and response models | DB models |
 | `service.py` | Plain Python logic, callable from tests and other modules | FastAPI imports |
 
-Modules call each other through `service.py`, never through HTTP.
+Modules call each other through Python functions, never through HTTP. The RAG workflow lives in `assistant/rag/pipeline.py`. The `app/conversations/` folder is reserved for the existing conversation-history PR; it has no implementation or registered router yet.
 
 Cross-cutting code lives in `app/core/`:
 

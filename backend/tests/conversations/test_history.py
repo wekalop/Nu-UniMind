@@ -1,0 +1,83 @@
+"""Tests for GET /conversations."""
+
+from fastapi.testclient import TestClient
+
+STUDENT = {"Authorization": "Bearer mock-STU-001"}
+OTHER_STUDENT = {"Authorization": "Bearer mock-STU-002"}
+EMPTY_STUDENT = {"Authorization": "Bearer mock-STU-EMPTY"}
+
+
+def test_list_requires_token(client: TestClient) -> None:
+    response = client.get("/conversations")
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "unauthorized"
+
+
+def test_list_rejects_non_mock_token(client: TestClient) -> None:
+    response = client.get("/conversations", headers={"Authorization": "Bearer real-token"})
+
+    assert response.status_code == 401
+
+
+def test_list_returns_own_conversations_newest_first(client: TestClient) -> None:
+    response = client.get("/conversations", headers=STUDENT)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 3
+    assert [conversation["id"] for conversation in body["conversations"]] == [101, 102, 103]
+    assert [conversation["mode"] for conversation in body["conversations"]] == [
+        "academic",
+        "docs",
+        "academic",
+    ]
+    assert body["conversations"][0]["message_count"] == 2
+    assert body["conversations"][0]["updated_at"] > body["conversations"][0]["created_at"]
+
+
+def test_list_does_not_include_other_students_conversations(client: TestClient) -> None:
+    response = client.get("/conversations", headers=OTHER_STUDENT)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 1
+    assert [conversation["id"] for conversation in body["conversations"]] == [201]
+
+
+def test_list_filters_by_mode(client: TestClient) -> None:
+    response = client.get("/conversations?mode=docs", headers=STUDENT)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 1
+    assert body["conversations"][0]["id"] == 102
+
+
+def test_list_rejects_unknown_mode(client: TestClient) -> None:
+    response = client.get("/conversations?mode=video", headers=STUDENT)
+
+    assert response.status_code == 422
+
+
+def test_list_paginates_without_changing_total(client: TestClient) -> None:
+    response = client.get("/conversations?limit=1&offset=1", headers=STUDENT)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 3
+    assert len(body["conversations"]) == 1
+    assert body["conversations"][0]["id"] == 102
+
+
+def test_list_rejects_out_of_range_limit(client: TestClient) -> None:
+    response = client.get("/conversations?limit=500", headers=STUDENT)
+
+    assert response.status_code == 422
+
+
+def test_empty_history_returns_empty_list(client: TestClient) -> None:
+    response = client.get("/conversations", headers=EMPTY_STUDENT)
+
+    assert response.status_code == 200
+    assert response.json() == {"conversations": [], "total": 0}

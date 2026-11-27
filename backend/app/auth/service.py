@@ -33,11 +33,6 @@ RESEND_COOLDOWN_SECONDS = 60
 MAX_CODE_TRIES = 5
 REGISTRATION_TOKEN_MINUTES = 15
 
-MOCK_TOKEN_PREFIX = "mock-"
-MOCK_STUDENT_ID = "STU-001"
-MOCK_WRONG_PASSWORD = "wrong-password"
-MOCK_LOGIN = LoginResponse(access_token=f"{MOCK_TOKEN_PREFIX}{MOCK_STUDENT_ID}")
-
 
 # Turn a username like `h.medhat2446` into `h.medhat2446@nu.edu.eg`.
 def university_email(username: str) -> str:
@@ -55,14 +50,46 @@ def send_verification_code(sender: EmailSender, email: str, code: str) -> None:
     )
 
 
-def login(request: LoginRequest) -> LoginResponse:
-    """Mock: any credentials log in as STU-001, except the password `wrong-password`.
-
-    The real check replaces this in the login sub-task.
-    """
-    if request.password == MOCK_WRONG_PASSWORD:
+# Sign in: find the login by email and check the password against its bcrypt hash.
+# A wrong email and a wrong password give the same error, so emails cannot be guessed.
+def login(db: Session, request: LoginRequest) -> LoginResponse:
+    email = request.email.strip().lower()
+    password = request.password.encode()
+    login = db.scalar(select(StudentCredential).where(StudentCredential.email == email))
+    if (
+        login is None
+        or len(password) > 72
+        or not bcrypt.checkpw(password, login.password_hash.encode())
+    ):
         raise AppError("Wrong email or password", code="invalid_credentials", status_code=401)
-    return MOCK_LOGIN
+    return LoginResponse(access_token=create_access_token(login.student_id))
+
+
+# Make the signed login token (JWT). It holds the student id and expires after
+# JWT_EXPIRE_MINUTES.
+def create_access_token(student_id: int | str) -> str:
+    settings = get_settings()
+    claims = {
+        "sub": str(student_id),
+        "purpose": "access",
+        "exp": _now() + timedelta(minutes=settings.jwt_expire_minutes),
+    }
+    return jwt.encode(claims, settings.jwt_secret.get_secret_value(), settings.jwt_algorithm)
+
+
+# Check a login token and return the student id inside it, or None when the token is
+# missing, forged, expired or not a login token (a registration token is refused).
+def read_access_token(token: str) -> str | None:
+    settings = get_settings()
+    try:
+        claims = jwt.decode(
+            token, settings.jwt_secret.get_secret_value(), algorithms=[settings.jwt_algorithm]
+        )
+    except jwt.InvalidTokenError:
+        return None
+    if claims.get("purpose") != "access" or not claims.get("sub"):
+        return None
+    return claims["sub"]
 
 
 # The current time, always timezone-aware, so it compares with the database values.
@@ -178,7 +205,6 @@ def verify_code(db: Session, request: VerifyCodeRequest) -> VerifyCodeResponse:
 
 
 # Step 3: create the student and their login, then sign them in.
-# Returns a mock token for now; KAN-15 and KAN-16 switch every token to a real JWT.
 def set_password(db: Session, request: SetPasswordRequest) -> LoginResponse:
     email = _email_from_registration_token(request.registration_token)
     _ensure_not_registered(db, email)
@@ -189,4 +215,4 @@ def set_password(db: Session, request: SetPasswordRequest) -> LoginResponse:
     )
     db.add(student)
     db.commit()
-    return LoginResponse(access_token=f"{MOCK_TOKEN_PREFIX}{student.id}")
+    return LoginResponse(access_token=create_access_token(student.id))

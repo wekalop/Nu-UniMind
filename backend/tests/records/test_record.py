@@ -1,4 +1,6 @@
-AUTH = {"Authorization": "Bearer mock-STU-001"}
+from app.auth.service import create_access_token
+
+AUTH = {"Authorization": f"Bearer {create_access_token(1)}"}
 
 RECORD = {
     "faculty_id": "itcs",

@@ -2,9 +2,11 @@
 
 from fastapi.testclient import TestClient
 
-STUDENT = {"Authorization": "Bearer mock-STU-001"}
-OTHER_STUDENT = {"Authorization": "Bearer mock-STU-002"}
-EMPTY_STUDENT = {"Authorization": "Bearer mock-STU-EMPTY"}
+from app.auth.service import create_access_token
+
+STUDENT = {"Authorization": f"Bearer {create_access_token('STU-001')}"}
+OTHER_STUDENT = {"Authorization": f"Bearer {create_access_token('STU-002')}"}
+EMPTY_STUDENT = {"Authorization": f"Bearer {create_access_token('STU-EMPTY')}"}
 
 
 def test_list_requires_token(client: TestClient) -> None:

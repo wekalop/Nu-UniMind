@@ -24,17 +24,19 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 _invalid_body = {422: {"model": ErrorResponse, "description": "Invalid request body"}}
 
 
+# POST /auth/login: sign in with email and password and get a token.
 @router.post(
     "/login",
     response_model=LoginResponse,
     responses={
-        200: {"content": {"application/json": {"example": service.MOCK_LOGIN.model_dump()}}},
         401: {"model": ErrorResponse, "description": "Wrong email or password"},
         **_invalid_body,
     },
 )
-def login(body: LoginRequest) -> LoginResponse:
-    return service.login(body)
+def login(body: LoginRequest, db: Annotated[Session, Depends(get_db)]) -> LoginResponse:
+    """Sign in with the university email and password. Returns a JWT to send as
+    `Authorization: Bearer <token>`."""
+    return service.login(db, body)
 
 
 # The email sender as a FastAPI dependency, so tests can swap in a fake one.

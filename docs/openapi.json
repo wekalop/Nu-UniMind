@@ -53,6 +53,7 @@
           "auth"
         ],
         "summary": "Login",
+        "description": "Sign in with the university email and password. Returns a JWT to send as\n`Authorization: Bearer <token>`.",
         "operationId": "login_auth_login_post",
         "requestBody": {
           "content": {
@@ -71,10 +72,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LoginResponse"
-                },
-                "example": {
-                  "access_token": "mock-STU-001",
-                  "token_type": "bearer"
                 }
               }
             }

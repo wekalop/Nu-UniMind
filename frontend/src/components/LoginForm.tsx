@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 
 import { ApiError } from "@/lib/api";
@@ -48,7 +49,7 @@ export default function LoginForm() {
   }
 
   return (
-    <form className={styles.form} onSubmit={handleSubmit}>
+    <form className={styles.form} method="post" onSubmit={handleSubmit}>
       <header className={styles.heading}>
         <h2>Sign in</h2>
         <p>Use your university email and password.</p>
@@ -66,7 +67,10 @@ export default function LoginForm() {
       </div>
 
       <div>
-        <label htmlFor="login-password">Password</label>
+        <div className={styles.labelRow}>
+          <label htmlFor="login-password">Password</label>
+          <Link href="/reset-password">Forgot password?</Link>
+        </div>
         <input
           id="login-password"
           name="password"
@@ -88,6 +92,9 @@ export default function LoginForm() {
 
       <p className={styles.status} role="status">
         {status}
+      </p>
+      <p className={styles.createAccount}>
+        New to UniMind? <Link href="/register">Create an account</Link>
       </p>
       <aside className={styles.notice}>
         <svg

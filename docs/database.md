@@ -73,6 +73,14 @@ erDiagram
         string email
         string password_hash
     }
+    verification_codes {
+        int id PK
+        string email "unique"
+        string code_hash
+        datetime expires_at
+        int tries
+        datetime last_sent_at
+    }
     enrollments {
         int id PK
         int student_id FK
@@ -111,6 +119,7 @@ erDiagram
 | `course_prerequisites` | "`course_id` needs `prerequisite_id` first" |
 | `students` | One row per student, created at registration. The record fields fill in during onboarding. |
 | `student_credentials` | Login email and password hash, kept apart so `getStudentData` never reads a hash |
+| `verification_codes` | The pending 6-digit code for an email during registration or password reset, stored as a hash, with its expiry and wrong tries. Not linked to `students`, because it exists before the account does. |
 | `enrollments` | One row for each course a student took, is taking or withdrew from |
 | `conversations` | One saved chat, with its mode (`academic`, `docs` or `auto`) |
 | `messages` | The messages of a chat, with the sources shown as source cards |
@@ -118,6 +127,7 @@ erDiagram
 ## Rules the database enforces
 
 - A student has one login, and a login email is unique.
+- An email has at most one pending verification code. Sending a new one replaces it.
 - A student cannot take the same course twice in the same term.
 - `status` is `completed`, `in_progress` or `withdrawn`. `mode` is `academic`, `docs` or `auto`. `role` is `user` or `assistant`.
 - A course appears once per curriculum, so it counts toward at most one requirement group.
@@ -137,7 +147,7 @@ separate credentials table, so they live in `student_credentials`. Other differe
 - `students.name`, `curriculum_id` and `record_source` are empty at registration, because the
   student only gives a username and a password. They fill in during onboarding.
 - `student_no` (the university number) is optional. Registration does not ask for it.
-- `VerificationCode` is not here. Hassan creates that table with his registration code.
+- `verification_codes` comes from a second migration (`add verification codes`), owned by Hassan's registration work.
 
 ## Not covered yet
 

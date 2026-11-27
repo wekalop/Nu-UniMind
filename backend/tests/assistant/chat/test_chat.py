@@ -1,6 +1,8 @@
 import pytest
 
-AUTH = {"Authorization": "Bearer mock-STU-001"}
+from app.auth.service import create_access_token
+
+AUTH = {"Authorization": f"Bearer {create_access_token(1)}"}
 
 
 @pytest.mark.parametrize("mode", ["academic", "docs"])
@@ -12,7 +14,7 @@ def test_chat_returns_mock_answer_with_sources(client, mode):
     assert {"title", "page", "version"} <= set(response.json()["sources"][0])
 
 
-@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer not-a-mock"}])
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer not-a-token"}])
 def test_chat_requires_valid_token(client, headers):
     response = client.post("/chat", json={"mode": "docs", "question": "Hi"}, headers=headers)
 

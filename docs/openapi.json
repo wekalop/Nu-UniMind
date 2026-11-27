@@ -242,7 +242,7 @@
             }
           },
           "400": {
-            "description": "Registration token expired or invalid",
+            "description": "Registration token expired or invalid, or the password is too weak",
             "content": {
               "application/json": {
                 "schema": {
@@ -417,7 +417,7 @@
             }
           },
           "400": {
-            "description": "Reset token expired or invalid",
+            "description": "Reset token expired or invalid, or the password is too weak",
             "content": {
               "application/json": {
                 "schema": {

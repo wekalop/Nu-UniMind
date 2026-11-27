@@ -85,7 +85,10 @@ def verify_code(
     "/register/password",
     response_model=LoginResponse,
     responses={
-        400: {"model": ErrorResponse, "description": "Registration token expired or invalid"},
+        400: {
+            "model": ErrorResponse,
+            "description": "Registration token expired or invalid, or the password is too weak",
+        },
         409: {"model": ErrorResponse, "description": "Email already registered"},
         **_invalid_body,
     },
@@ -136,7 +139,10 @@ def verify_reset_code(
     "/password-reset/password",
     response_model=LoginResponse,
     responses={
-        400: {"model": ErrorResponse, "description": "Reset token expired or invalid"},
+        400: {
+            "model": ErrorResponse,
+            "description": "Reset token expired or invalid, or the password is too weak",
+        },
         404: {"model": ErrorResponse, "description": "No account uses this email"},
         **_invalid_body,
     },

@@ -11,7 +11,7 @@ from app.main import create_app
 USERNAME = "h.medhat2446"
 EMAIL = "h.medhat2446@nu.edu.eg"
 OLD_PASSWORD = "old-password"
-NEW_PASSWORD = "new-password"
+NEW_PASSWORD = "New-password1"
 
 
 # A test client with one registered student and a fake sender that keeps each code.

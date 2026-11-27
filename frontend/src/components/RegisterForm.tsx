@@ -20,6 +20,19 @@ type Flow = "register" | "reset";
 
 const UNIVERSITY_DOMAIN = "@nu.edu.eg";
 
+const PASSWORD_RULE =
+  "At least 8 characters, with an uppercase letter, a number and a special character.";
+
+// Same rule as the API: 8+ characters, an uppercase letter, a number and a special character.
+function isStrongPassword(password: string): boolean {
+  return (
+    password.length >= 8 &&
+    /[A-Z]/.test(password) &&
+    /[0-9]/.test(password) &&
+    /[^A-Za-z0-9]/.test(password)
+  );
+}
+
 // What differs between creating an account and resetting a password: the API calls and the
 // words on each screen. The three steps are the same.
 const FLOWS = {
@@ -123,6 +136,10 @@ export default function RegisterForm({ flow = "register" }: { flow?: Flow }) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const password = String(form.get("password") ?? "");
+    if (!isStrongPassword(password)) {
+      setError(PASSWORD_RULE);
+      return;
+    }
     if (password !== String(form.get("confirm") ?? "")) {
       setError("The two passwords do not match.");
       return;
@@ -170,7 +187,7 @@ export default function RegisterForm({ flow = "register" }: { flow?: Flow }) {
       <p className={styles.stepLabel}>Step {stepNumber} of 3</p>
 
       {step === "username" && (
-        <form className={formStyles.form} onSubmit={handleUsername}>
+        <form className={formStyles.form} method="post" onSubmit={handleUsername}>
           <header className={formStyles.heading}>
             <h2>{config.firstTitle}</h2>
             <p>Type the part of your university email before the @.</p>
@@ -199,7 +216,7 @@ export default function RegisterForm({ flow = "register" }: { flow?: Flow }) {
       )}
 
       {step === "code" && (
-        <form className={formStyles.form} onSubmit={handleCode}>
+        <form className={formStyles.form} method="post" onSubmit={handleCode}>
           <header className={formStyles.heading}>
             <h2>Check your email</h2>
             <p>We sent a 6-digit code to {email}. It expires in 10 minutes.</p>
@@ -242,7 +259,7 @@ export default function RegisterForm({ flow = "register" }: { flow?: Flow }) {
       )}
 
       {step === "password" && (
-        <form className={formStyles.form} onSubmit={handlePassword}>
+        <form className={formStyles.form} method="post" onSubmit={handlePassword}>
           <header className={formStyles.heading}>
             <h2>{config.passwordTitle}</h2>
             <p>{email} is verified. You will use this password to sign in.</p>
@@ -260,7 +277,7 @@ export default function RegisterForm({ flow = "register" }: { flow?: Flow }) {
               required
             />
             <p id="register-password-rule" className={styles.hint}>
-              At least 8 characters.
+              {PASSWORD_RULE}
             </p>
           </div>
           <div>

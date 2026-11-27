@@ -113,6 +113,23 @@ def hash_password(password: str) -> str:
     return bcrypt.hashpw(data, bcrypt.gensalt()).decode()
 
 
+# Refuse a weak password: it needs at least 8 characters, an uppercase letter, a number and
+# a special character (anything that is not a letter or a number).
+def check_password_strength(password: str) -> None:
+    strong = (
+        len(password) >= 8
+        and any(c.isupper() for c in password)
+        and any(c.isdigit() for c in password)
+        and any(not c.isalnum() for c in password)
+    )
+    if not strong:
+        raise AppError(
+            "Use at least 8 characters with an uppercase letter, a number and a special character.",
+            code="weak_password",
+            status_code=400,
+        )
+
+
 # Stop registration when this email already has an account.
 def _ensure_not_registered(db: Session, email: str) -> None:
     taken = db.scalar(select(StudentCredential).where(StudentCredential.email == email))
@@ -240,6 +257,7 @@ def verify_code(db: Session, request: VerifyCodeRequest) -> VerifyCodeResponse:
 def set_password(db: Session, request: SetPasswordRequest) -> LoginResponse:
     email = _email_from_flow_token(request.registration_token, "register")
     _ensure_not_registered(db, email)
+    check_password_strength(request.password)
 
     student = Student()
     student.credentials = StudentCredential(
@@ -270,6 +288,7 @@ def verify_reset_code(db: Session, request: VerifyCodeRequest) -> ResetTokenResp
 def reset_password(db: Session, request: ResetPasswordRequest) -> LoginResponse:
     email = _email_from_flow_token(request.reset_token, "reset")
     login = _get_login(db, email)
+    check_password_strength(request.password)
     login.password_hash = hash_password(request.password)
     db.commit()
     return LoginResponse(access_token=create_access_token(login.student_id))

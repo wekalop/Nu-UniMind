@@ -64,13 +64,13 @@ def test_full_registration_creates_the_account(registration):
 
     body = {"username": USERNAME, "code": code}
     token = client.post("/auth/register/verify", json=body).json()["registration_token"]
-    body = {"registration_token": token, "password": "long-enough"}
+    body = {"registration_token": token, "password": "Long-enough1"}
     response = client.post("/auth/register/password", json=body)
 
     assert response.status_code == 200
     login = db.scalar(select(StudentCredential).where(StudentCredential.email == EMAIL))
     assert login is not None
-    assert login.password_hash != "long-enough"
+    assert login.password_hash != "Long-enough1"
     assert read_access_token(response.json()["access_token"]) == str(login.student_id)
 
 
@@ -106,7 +106,7 @@ def test_registered_email_cannot_register_again(registration):
     body = {"username": USERNAME, "code": code}
     token = client.post("/auth/register/verify", json=body).json()["registration_token"]
     client.post(
-        "/auth/register/password", json={"registration_token": token, "password": "long-enough"}
+        "/auth/register/password", json={"registration_token": token, "password": "Long-enough1"}
     )
 
     response = client.post("/auth/register/request-code", json={"username": USERNAME})
@@ -118,7 +118,7 @@ def test_registered_email_cannot_register_again(registration):
 def test_fake_registration_token_is_refused(registration):
     client, _, _ = registration
 
-    body = {"registration_token": "not-a-token", "password": "long-enough"}
+    body = {"registration_token": "not-a-token", "password": "Long-enough1"}
     response = client.post("/auth/register/password", json=body)
 
     assert response.json()["error"]["code"] == "registration_expired"
@@ -145,3 +145,19 @@ def test_verification_email_contains_the_code():
 
     assert sent[0][0] == EMAIL
     assert "482913" in sent[0][2]
+
+
+# Passwords without an uppercase letter, a number or a special character, or shorter than
+# 8 characters, are refused, and no account is created.
+@pytest.mark.parametrize("password", ["long-enough1", "Long-enough!", "Longenough1", "Sh0rt!"])
+def test_weak_password_is_refused(registration, password):
+    client, codes, db = registration
+    code = _request_code(client, codes)
+    body = {"username": USERNAME, "code": code}
+    token = client.post("/auth/register/verify", json=body).json()["registration_token"]
+
+    body = {"registration_token": token, "password": password}
+    response = client.post("/auth/register/password", json=body)
+
+    assert response.status_code in (400, 422)
+    assert db.scalar(select(StudentCredential).where(StudentCredential.email == EMAIL)) is None

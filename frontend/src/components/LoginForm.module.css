@@ -148,3 +148,16 @@
   color: var(--blue);
   font-weight: 600;
 }
+
+.labelRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.labelRow a {
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 600;
+}

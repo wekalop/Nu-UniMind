@@ -78,6 +78,8 @@ use case, sequence and class diagrams.
 
 - Registration is real (KAN-46): the code is emailed (or written to the log without SMTP), and
   setting the password creates the student and returns a login token.
+- Password reset is real (KAN-54): `/auth/password-reset/request-code`, `/verify` and
+  `/password` reuse the same codes for an email that already has an account.
 - `POST /auth/login` is real (KAN-15): it checks the email and the bcrypt password hash and
   returns a JWT that holds the student id and expires after `JWT_EXPIRE_MINUTES`.
 - Protected routes take `Authorization: Bearer <token>` and read the student id with

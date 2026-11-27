@@ -49,7 +49,7 @@ export default function LoginForm() {
   }
 
   return (
-    <form className={styles.form} onSubmit={handleSubmit}>
+    <form className={styles.form} method="post" onSubmit={handleSubmit}>
       <header className={styles.heading}>
         <h2>Sign in</h2>
         <p>Use your university email and password.</p>
@@ -67,7 +67,10 @@ export default function LoginForm() {
       </div>
 
       <div>
-        <label htmlFor="login-password">Password</label>
+        <div className={styles.labelRow}>
+          <label htmlFor="login-password">Password</label>
+          <Link href="/reset-password">Forgot password?</Link>
+        </div>
         <input
           id="login-password"
           name="password"

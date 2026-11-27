@@ -22,6 +22,7 @@ def test_all_tables_exist() -> None:
         "enrollments",
         "conversations",
         "messages",
+        "verification_codes",
     }
 
 
@@ -76,3 +77,13 @@ def test_chat_history_is_indexed_for_newest_first() -> None:
 def test_conversation_modes_match_the_chat_modes() -> None:
     checks = {str(c.sqltext) for c in TABLES["conversations"].constraints if hasattr(c, "sqltext")}
     assert any("academic" in text and "docs" in text and "auto" in text for text in checks)
+
+
+# Only one pending code per email, stored as a hash, with a try counter starting at 0.
+def test_verification_codes_keep_one_hashed_code_per_email() -> None:
+    codes = TABLES["verification_codes"].c
+    assert codes.email.unique
+    assert "code" not in codes
+    assert not codes.code_hash.nullable
+    assert not codes.expires_at.nullable
+    assert codes.tries.server_default.arg == "0"

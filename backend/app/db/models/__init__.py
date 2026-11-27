@@ -15,6 +15,7 @@ from app.db.models.catalog import (
 )
 from app.db.models.conversation import Conversation, Message
 from app.db.models.student import Enrollment, Student, StudentCredential
+from app.db.models.verification import VerificationCode
 
 __all__ = [
     "Base",
@@ -30,4 +31,5 @@ __all__ = [
     "Requirement",
     "Student",
     "StudentCredential",
+    "VerificationCode",
 ]

@@ -49,7 +49,7 @@ export default function LoginForm() {
   }
 
   return (
-    <form className={styles.form} onSubmit={handleSubmit}>
+    <form className={styles.form} method="post" onSubmit={handleSubmit}>
       <header className={styles.heading}>
         <h2>Sign in</h2>
         <p>Use your university email and password.</p>

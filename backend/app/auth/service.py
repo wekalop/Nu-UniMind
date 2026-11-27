@@ -18,6 +18,8 @@ from app.auth.schemas import (
     LoginResponse,
     RequestCodeRequest,
     RequestCodeResponse,
+    ResetPasswordRequest,
+    ResetTokenResponse,
     SetPasswordRequest,
     VerifyCodeRequest,
     VerifyCodeResponse,
@@ -122,19 +124,37 @@ def _ensure_not_registered(db: Session, email: str) -> None:
         )
 
 
-# Short-lived signed token that proves the email was verified. Only set_password accepts it.
-def _registration_token(email: str) -> str:
+# Stop password reset when this email has no account.
+def _get_login(db: Session, email: str) -> StudentCredential:
+    login = db.scalar(select(StudentCredential).where(StudentCredential.email == email))
+    if login is None:
+        raise AppError(
+            "No account uses this email. Create an account instead.",
+            code="no_account",
+            status_code=404,
+        )
+    return login
+
+
+# Short-lived signed token that proves the email was verified. `purpose` is "register" or
+# "reset", so a token from one flow cannot be used in the other.
+def _flow_token(email: str, purpose: str) -> str:
     settings = get_settings()
     claims = {
         "sub": email,
-        "purpose": "register",
+        "purpose": purpose,
         "exp": _now() + timedelta(minutes=REGISTRATION_TOKEN_MINUTES),
     }
     return jwt.encode(claims, settings.jwt_secret.get_secret_value(), settings.jwt_algorithm)
 
 
-# Read the email back from a registration token, or refuse an expired or forged one.
-def _email_from_registration_token(token: str) -> str:
+# The registration token used by set_password.
+def _registration_token(email: str) -> str:
+    return _flow_token(email, "register")
+
+
+# Read the email back from a flow token, or refuse an expired, forged or wrong-purpose one.
+def _email_from_flow_token(token: str, purpose: str) -> str:
     settings = get_settings()
     try:
         claims = jwt.decode(
@@ -142,21 +162,20 @@ def _email_from_registration_token(token: str) -> str:
         )
     except jwt.InvalidTokenError:
         claims = {}
-    if claims.get("purpose") != "register" or not claims.get("sub"):
+    if claims.get("purpose") != purpose or not claims.get("sub"):
+        if purpose == "reset":
+            raise AppError(
+                "Password reset expired. Start again.", code="reset_expired", status_code=400
+            )
         raise AppError(
             "Registration expired. Start again.", code="registration_expired", status_code=400
         )
     return claims["sub"]
 
 
-# Step 1: make a new code for the username, email it, and save only its hash.
-# Refuses an email that is already registered, and a resend within the cooldown.
-def request_code(
-    db: Session, sender: EmailSender, request: RequestCodeRequest
-) -> RequestCodeResponse:
-    email = university_email(request.username)
-    _ensure_not_registered(db, email)
-
+# Make a new code for the email, send it, and save only its hash.
+# Refuses a resend within the cooldown. Used by registration and password reset.
+def _send_code(db: Session, sender: EmailSender, email: str) -> RequestCodeResponse:
     now = _now()
     row = db.scalar(select(VerificationCode).where(VerificationCode.email == email))
     if row is not None and now - row.last_sent_at < timedelta(seconds=RESEND_COOLDOWN_SECONDS):
@@ -178,10 +197,9 @@ def request_code(
     return RequestCodeResponse(email=email, expires_in_seconds=CODE_TTL_SECONDS)
 
 
-# Step 2: check the code. A wrong code uses up one try; the right one returns a
-# registration token and deletes the code so it cannot be used again.
-def verify_code(db: Session, request: VerifyCodeRequest) -> VerifyCodeResponse:
-    email = university_email(request.username)
+# Check a code. A wrong code uses up one try; the right one is deleted so it cannot be
+# used again. Used by registration and password reset.
+def _check_code(db: Session, email: str, code: str) -> None:
     row = db.scalar(select(VerificationCode).where(VerificationCode.email == email))
     if row is None or row.expires_at <= _now():
         raise AppError(
@@ -191,22 +209,36 @@ def verify_code(db: Session, request: VerifyCodeRequest) -> VerifyCodeResponse:
         raise AppError(
             "Too many wrong tries. Ask for a new code.", code="too_many_tries", status_code=400
         )
-    if not hmac.compare_digest(row.code_hash, _hash_code(request.code)):
+    if not hmac.compare_digest(row.code_hash, _hash_code(code)):
         row.tries += 1
         db.commit()
         tries_left = MAX_CODE_TRIES - row.tries
         raise AppError(
             f"Wrong code. {tries_left} tries left.", code="invalid_code", status_code=400
         )
-
     db.delete(row)
     db.commit()
+
+
+# Registration step 1: email a code, unless the email already has an account.
+def request_code(
+    db: Session, sender: EmailSender, request: RequestCodeRequest
+) -> RequestCodeResponse:
+    email = university_email(request.username)
+    _ensure_not_registered(db, email)
+    return _send_code(db, sender, email)
+
+
+# Registration step 2: check the code and return a registration token.
+def verify_code(db: Session, request: VerifyCodeRequest) -> VerifyCodeResponse:
+    email = university_email(request.username)
+    _check_code(db, email, request.code)
     return VerifyCodeResponse(registration_token=_registration_token(email))
 
 
-# Step 3: create the student and their login, then sign them in.
+# Registration step 3: create the student and their login, then sign them in.
 def set_password(db: Session, request: SetPasswordRequest) -> LoginResponse:
-    email = _email_from_registration_token(request.registration_token)
+    email = _email_from_flow_token(request.registration_token, "register")
     _ensure_not_registered(db, email)
 
     student = Student()
@@ -216,3 +248,28 @@ def set_password(db: Session, request: SetPasswordRequest) -> LoginResponse:
     db.add(student)
     db.commit()
     return LoginResponse(access_token=create_access_token(student.id))
+
+
+# Password reset step 1: email a code, only if the email has an account.
+def request_reset_code(
+    db: Session, sender: EmailSender, request: RequestCodeRequest
+) -> RequestCodeResponse:
+    email = university_email(request.username)
+    _get_login(db, email)
+    return _send_code(db, sender, email)
+
+
+# Password reset step 2: check the code and return a reset token.
+def verify_reset_code(db: Session, request: VerifyCodeRequest) -> ResetTokenResponse:
+    email = university_email(request.username)
+    _check_code(db, email, request.code)
+    return ResetTokenResponse(reset_token=_flow_token(email, "reset"))
+
+
+# Password reset step 3: replace the password hash and sign the student in.
+def reset_password(db: Session, request: ResetPasswordRequest) -> LoginResponse:
+    email = _email_from_flow_token(request.reset_token, "reset")
+    login = _get_login(db, email)
+    login.password_hash = hash_password(request.password)
+    db.commit()
+    return LoginResponse(access_token=create_access_token(login.student_id))

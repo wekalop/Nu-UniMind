@@ -11,6 +11,8 @@ from app.auth.schemas import (
     LoginResponse,
     RequestCodeRequest,
     RequestCodeResponse,
+    ResetPasswordRequest,
+    ResetTokenResponse,
     SetPasswordRequest,
     VerifyCodeRequest,
     VerifyCodeResponse,
@@ -93,3 +95,54 @@ def set_password(
 ) -> LoginResponse:
     """Set the password and sign the new student in."""
     return service.set_password(db, body)
+
+
+# POST /auth/password-reset/request-code: email a code to reset a forgotten password.
+@router.post(
+    "/password-reset/request-code",
+    response_model=RequestCodeResponse,
+    responses={
+        404: {"model": ErrorResponse, "description": "No account uses this email"},
+        429: {"model": ErrorResponse, "description": "A code was sent less than a minute ago"},
+        **_invalid_body,
+    },
+)
+def request_reset_code(
+    body: RequestCodeRequest,
+    db: Annotated[Session, Depends(get_db)],
+    sender: Annotated[EmailSender, Depends(email_sender)],
+) -> RequestCodeResponse:
+    """Email a 6-digit code to `<username>@nu.edu.eg` to reset the password."""
+    return service.request_reset_code(db, sender, body)
+
+
+# POST /auth/password-reset/verify: check the emailed code and get a reset token.
+@router.post(
+    "/password-reset/verify",
+    response_model=ResetTokenResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "Wrong code, expired code or too many tries"},
+        **_invalid_body,
+    },
+)
+def verify_reset_code(
+    body: VerifyCodeRequest, db: Annotated[Session, Depends(get_db)]
+) -> ResetTokenResponse:
+    return service.verify_reset_code(db, body)
+
+
+# POST /auth/password-reset/password: set the new password and get a login token.
+@router.post(
+    "/password-reset/password",
+    response_model=LoginResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "Reset token expired or invalid"},
+        404: {"model": ErrorResponse, "description": "No account uses this email"},
+        **_invalid_body,
+    },
+)
+def reset_password(
+    body: ResetPasswordRequest, db: Annotated[Session, Depends(get_db)]
+) -> LoginResponse:
+    """Set a new password and sign the student in."""
+    return service.reset_password(db, body)

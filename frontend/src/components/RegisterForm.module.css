@@ -1,0 +1,97 @@
+/* Extra styles for the registration screens. The shared form styles live in LoginForm.module.css. */
+
+.stepLabel {
+  margin: 0;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.suffixField {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.suffixField:focus-within {
+  border-color: var(--blue);
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.suffixField input,
+.suffixField input:focus-visible {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+}
+
+.suffixField span {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-left: 1px solid var(--line);
+  background: var(--ground);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.codeInput {
+  font-family: var(--font-mono), monospace;
+  font-size: 20px !important;
+  letter-spacing: 0.3em;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.secondaryActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.textButton {
+  width: auto !important;
+  min-height: var(--touch-target);
+  padding: 0 4px !important;
+  background: none !important;
+  color: var(--blue) !important;
+  font-weight: 600;
+}
+
+.switchLink {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.switchLink a,
+.primaryLink {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.primaryLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target);
+  border-radius: var(--radius-sm);
+  background: var(--blue);
+  color: var(--surface);
+  font-size: 14px;
+  text-decoration: none;
+}

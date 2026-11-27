@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 
 import { ApiError } from "@/lib/api";
@@ -88,6 +89,9 @@ export default function LoginForm() {
 
       <p className={styles.status} role="status">
         {status}
+      </p>
+      <p className={styles.createAccount}>
+        New to UniMind? <Link href="/register">Create an account</Link>
       </p>
       <aside className={styles.notice}>
         <svg

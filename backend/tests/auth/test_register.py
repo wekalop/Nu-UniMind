@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.auth import router as auth_router
-from app.auth.service import send_verification_code
+from app.auth.service import read_access_token, send_verification_code
 from app.db.models import StudentCredential, VerificationCode
 from app.db.session import get_db
 from app.main import create_app
@@ -68,10 +68,10 @@ def test_full_registration_creates_the_account(registration):
     response = client.post("/auth/register/password", json=body)
 
     assert response.status_code == 200
-    assert response.json()["access_token"].startswith("mock-")
     login = db.scalar(select(StudentCredential).where(StudentCredential.email == EMAIL))
     assert login is not None
     assert login.password_hash != "long-enough"
+    assert read_access_token(response.json()["access_token"]) == str(login.student_id)
 
 
 # A wrong code uses up a try; after five, even the right code is refused.

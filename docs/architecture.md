@@ -74,17 +74,16 @@ use case, sequence and class diagrams.
 ## API contract
 
 [openapi.json](openapi.json) is the contract for registration, login, the catalog, the record and
-`POST /chat`. Generate the
-typed client from it, or call the running API, which returns the same mock responses for now:
+`POST /chat`. Generate the typed client from it, or call the running API:
 
-- `POST /auth/login` returns `mock-STU-001` for any email and password, except the password
-  `wrong-password`, which returns 401 `invalid_credentials`.
-- Protected routes take `Authorization: Bearer mock-<student_id>` and read the student id with
-  `get_current_student_id` from `app/auth/dependencies.py`. The real JWT check replaces it later.
-- `POST /chat` returns a fixed answer with sources per mode.
 - Registration is real (KAN-46): the code is emailed (or written to the log without SMTP), and
-  setting the password creates the student. It still returns a `mock-<student_id>` token until
-  KAN-15 and KAN-16 switch to real JWTs.
+  setting the password creates the student and returns a login token.
+- `POST /auth/login` is real (KAN-15): it checks the email and the bcrypt password hash and
+  returns a JWT that holds the student id and expires after `JWT_EXPIRE_MINUTES`.
+- Protected routes take `Authorization: Bearer <token>` and read the student id with
+  `get_current_student_id` from `app/auth/dependencies.py` (KAN-16). Missing, forged and expired
+  tokens get 401.
+- `POST /chat` still returns a fixed answer with sources per mode.
 - The catalog has one faculty, one major and a few courses. Saving a record echoes it back.
 
 After changing an endpoint, run `python scripts/export_openapi.py` from `backend/`. A test fails if

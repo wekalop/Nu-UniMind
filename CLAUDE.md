@@ -47,7 +47,7 @@ Next.js + React (frontend) · FastAPI (one app, modules by folder) · PostgreSQL
    4. Return the answer with sources.
 5. The API saves the message and streams the answer to the web app, which shows source cards.
 
-Call the vector store "Vector DB" in code, docs and UI text. Do not name a specific product in names or labels. All access goes through the `VectorStore` interface in `app/vector/`.
+Call the vector store "Vector DB" in code, docs and UI text. Do not name a specific product in names or labels. All access goes through the `VectorStore` interface in `app/assistant/vector/`.
 
 Retrieval: `VectorStore.search(kind, query, filters)`, where `kind` is `bylaw` or `procedure`, filtered by program and curriculum version in Academic mode.
 
@@ -65,14 +65,15 @@ Nu-UniMind/
 │  ├─ app/auth/             registration, login, JWT, own-record Hassan
 │  ├─ app/catalog/          faculties, majors, courses          Hassan
 │  ├─ app/records/          the student's self-entered record   Hassan
-│  ├─ app/chat/             POST /chat, conversation history    Hassan (Abdalla: history)
-│  ├─ app/rag/              RAG pipeline: academic / docs modes Hassan
+│  ├─ app/assistant/chat/   POST /chat                           Hassan
+│  ├─ app/conversations/    GET /conversations, history          Abdalla
+│  ├─ app/assistant/rag/    RAG pipeline: academic / docs modes Hassan
 │  ├─ app/db/               models, session, Alembic migrations Marwa
-│  ├─ app/vector/           VectorStore: ingest and search      Farha
+│  ├─ app/assistant/vector/ VectorStore: ingest and search      Farha
 │  ├─ scripts/              ingestion and seed scripts
 │  └─ tests/<module>/       mirrors app/, each owner tests their own folder
 ├─ data/                    bylaws, procedure documents, synthetic students
-├─ docs/                    architecture.md, diagrams.md, user-stories.md, use-case-diagram.svg
+├─ docs/                    architecture.md, database.md, diagrams.md, user-stories.md, conversation-history-api.md, openapi.json, use-case-diagram.svg
 ├─ docker-compose.yml       base stack: db + backend + frontend Marwa
 └─ docker-compose.override.yml  local dev hot reload (auto-loaded)
 ```

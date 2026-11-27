@@ -82,8 +82,9 @@ typed client from it, or call the running API, which returns the same mock respo
 - Protected routes take `Authorization: Bearer mock-<student_id>` and read the student id with
   `get_current_student_id` from `app/auth/dependencies.py`. The real JWT check replaces it later.
 - `POST /chat` returns a fixed answer with sources per mode.
-- Registration: any username gets a code. The code `000000` is rejected with 400 `invalid_code`;
-  any other 6 digits return a registration token, and setting the password returns a login token.
+- Registration is real (KAN-46): the code is emailed (or written to the log without SMTP), and
+  setting the password creates the student. It still returns a `mock-<student_id>` token until
+  KAN-15 and KAN-16 switch to real JWTs.
 - The catalog has one faculty, one major and a few courses. Saving a record echoes it back.
 
 After changing an endpoint, run `python scripts/export_openapi.py` from `backend/`. A test fails if

@@ -1,6 +1,9 @@
 """HTTP endpoints for auth. Keep logic in `service.py`."""
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
 
 from app.auth import service
 from app.auth.schemas import (
@@ -12,7 +15,9 @@ from app.auth.schemas import (
     VerifyCodeRequest,
     VerifyCodeResponse,
 )
+from app.core.email import EmailSender, get_email_sender
 from app.core.errors import ErrorResponse
+from app.db.session import get_db
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -32,25 +37,57 @@ def login(body: LoginRequest) -> LoginResponse:
     return service.login(body)
 
 
-@router.post("/register/request-code", response_model=RequestCodeResponse, responses=_invalid_body)
-def request_code(body: RequestCodeRequest) -> RequestCodeResponse:
+# The email sender as a FastAPI dependency, so tests can swap in a fake one.
+def email_sender() -> EmailSender:
+    return get_email_sender()
+
+
+# POST /auth/register/request-code: start registration by emailing a code.
+@router.post(
+    "/register/request-code",
+    response_model=RequestCodeResponse,
+    responses={
+        409: {"model": ErrorResponse, "description": "Email already registered"},
+        429: {"model": ErrorResponse, "description": "A code was sent less than a minute ago"},
+        **_invalid_body,
+    },
+)
+def request_code(
+    body: RequestCodeRequest,
+    db: Annotated[Session, Depends(get_db)],
+    sender: Annotated[EmailSender, Depends(email_sender)],
+) -> RequestCodeResponse:
     """Email a 6-digit code to `<username>@nu.edu.eg`."""
-    return service.request_code(body)
+    return service.request_code(db, sender, body)
 
 
+# POST /auth/register/verify: check the emailed code and get a registration token.
 @router.post(
     "/register/verify",
     response_model=VerifyCodeResponse,
     responses={
-        400: {"model": ErrorResponse, "description": "Wrong or expired code"},
+        400: {"model": ErrorResponse, "description": "Wrong code, expired code or too many tries"},
         **_invalid_body,
     },
 )
-def verify_code(body: VerifyCodeRequest) -> VerifyCodeResponse:
-    return service.verify_code(body)
+def verify_code(
+    body: VerifyCodeRequest, db: Annotated[Session, Depends(get_db)]
+) -> VerifyCodeResponse:
+    return service.verify_code(db, body)
 
 
-@router.post("/register/password", response_model=LoginResponse, responses=_invalid_body)
-def set_password(body: SetPasswordRequest) -> LoginResponse:
+# POST /auth/register/password: create the account and get a login token.
+@router.post(
+    "/register/password",
+    response_model=LoginResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "Registration token expired or invalid"},
+        409: {"model": ErrorResponse, "description": "Email already registered"},
+        **_invalid_body,
+    },
+)
+def set_password(
+    body: SetPasswordRequest, db: Annotated[Session, Depends(get_db)]
+) -> LoginResponse:
     """Set the password and sign the new student in."""
-    return service.set_password(body)
+    return service.set_password(db, body)

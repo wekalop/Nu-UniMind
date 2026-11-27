@@ -38,4 +38,4 @@ class VerifyCodeResponse(BaseModel):
 
 class SetPasswordRequest(BaseModel):
     registration_token: str = Field(min_length=1)
-    password: str = Field(min_length=8)
+    password: str = Field(min_length=8, max_length=72)

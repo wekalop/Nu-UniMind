@@ -131,6 +131,26 @@
               }
             }
           },
+          "409": {
+            "description": "Email already registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A code was sent less than a minute ago",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Invalid request body",
             "content": {
@@ -173,7 +193,7 @@
             }
           },
           "400": {
-            "description": "Wrong or expired code",
+            "description": "Wrong code, expired code or too many tries",
             "content": {
               "application/json": {
                 "schema": {
@@ -220,6 +240,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Registration token expired or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email already registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -1222,6 +1262,7 @@
           },
           "password": {
             "type": "string",
+            "maxLength": 72,
             "minLength": 8,
             "title": "Password"
           }

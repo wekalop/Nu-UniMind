@@ -20,7 +20,8 @@ One FastAPI app, split into modules by folder. No microservices, no queues.
 | Module | Responsibility |
 |---|---|
 | `auth/` | Registration with emailed codes, `POST /auth/login`, JWT issue and verification, own-record rule |
-| `assistant/chat/` | `POST /chat`, streaming, saving messages, conversation history |
+| `assistant/chat/` | `POST /chat`, streaming and saving messages |
+| `conversations/` | `GET /conversations` and `GET /conversations/{id}`: the student's own chats with messages and sources |
 | `catalog/` | Faculties, majors and courses for onboarding |
 | `records/` | The student's self-entered record |
 | `assistant/rag/` | `RagPipeline.answer(question, mode, student_id)` with the Academic and Docs branches |
@@ -41,7 +42,7 @@ so they have no `router.py`:
 | `schemas.py` | Pydantic request and response models | DB models |
 | `service.py` | Plain Python logic, callable from tests and other modules | FastAPI imports |
 
-Modules call each other through Python functions, never through HTTP. The RAG workflow lives in `assistant/rag/pipeline.py`. The `app/conversations/` folder is reserved for the existing conversation-history PR; it has no implementation or registered router yet.
+Modules call each other through Python functions, never through HTTP. The RAG workflow lives in `assistant/rag/pipeline.py`. The `app/conversations/` module exposes the history endpoints and follows the same contract.
 
 Cross-cutting code lives in `app/core/`:
 

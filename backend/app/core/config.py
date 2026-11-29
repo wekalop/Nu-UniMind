@@ -5,16 +5,19 @@ This is the only module that reads environment variables. Everything else import
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_JWT_SECRET = "dev-only-change-me"
+# Source checkout: repo/.env. Docker receives settings through Compose, without a file.
+ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
     # App
     app_name: str = "UniMind API"
@@ -44,8 +47,13 @@ class Settings(BaseSettings):
     llm_provider: str = ""
     llm_model: str = ""
     llm_api_key: SecretStr = SecretStr("")
-    embedding_model: str = ""
-    embedding_dim: int = 1536
+    embedding_model: str = "intfloat/multilingual-e5-small"
+    embedding_dim: int = 384
+
+    # Vector DB (Qdrant Cloud). Credentials are checked only when retrieval is used.
+    qdrant_url: str = ""
+    qdrant_api_key: SecretStr = SecretStr("")
+    qdrant_collection: str = "unimind_documents"
 
     @property
     def cors_origin_list(self) -> list[str]:

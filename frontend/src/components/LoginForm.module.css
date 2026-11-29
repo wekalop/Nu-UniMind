@@ -136,3 +136,28 @@
   opacity: 0.65;
   cursor: wait;
 }
+
+.createAccount {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.createAccount a {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.labelRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.labelRow a {
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 600;
+}

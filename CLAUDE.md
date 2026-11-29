@@ -65,14 +65,15 @@ Nu-UniMind/
 │  ├─ app/auth/             registration, login, JWT, own-record Hassan
 │  ├─ app/catalog/          faculties, majors, courses          Hassan
 │  ├─ app/records/          the student's self-entered record   Hassan
-│  ├─ app/assistant/chat/   POST /chat, conversation history    Hassan (Abdalla: history)
+│  ├─ app/assistant/chat/   POST /chat                           Hassan
+│  ├─ app/conversations/    GET /conversations, history          Abdalla
 │  ├─ app/assistant/rag/    RAG pipeline: academic / docs modes Hassan
 │  ├─ app/db/               models, session, Alembic migrations Marwa
 │  ├─ app/assistant/vector/ VectorStore: ingest and search      Farha
 │  ├─ scripts/              ingestion and seed scripts
 │  └─ tests/<module>/       mirrors app/, each owner tests their own folder
 ├─ data/                    bylaws, procedure documents, synthetic students
-├─ docs/                    architecture.md, diagrams.md, user-stories.md, use-case-diagram.svg
+├─ docs/                    architecture.md, database.md, diagrams.md, user-stories.md, conversation-history-api.md, openapi.json, use-case-diagram.svg
 ├─ docker-compose.yml       base stack: db + backend + frontend Marwa
 └─ docker-compose.override.yml  local dev hot reload (auto-loaded)
 ```

@@ -79,17 +79,18 @@ docker compose up --build
 | Health (liveness) | http://localhost:8000/health |
 | Health (DB ready) | http://localhost:8000/health/ready |
 
-### Run the backend without Docker
+All settings live in the root `.env`, which Docker Compose reads. The backend has no `.env` of
+its own: it always runs in its container, which applies the database migrations on startup.
+
+If `localhost` does not load on your machine, use `127.0.0.1` in the URLs above and set
+`NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` in `.env`.
+
+Useful commands while it runs:
 
 ```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-cp .env.example .env
-docker compose up -d db            # from the repo root, only the database
-alembic upgrade head
-uvicorn app.main:app --reload
+docker compose logs -f backend     # follow the API logs
+docker compose exec backend pytest # run the backend tests in the container
+docker compose down -v             # stop and delete the local database
 ```
 
 ### Run the frontend without Docker
@@ -125,8 +126,8 @@ Full workflow, naming rules and review rotation: [CONTRIBUTING.md](CONTRIBUTING.
 ## Quality checks
 
 ```bash
-# Backend
-cd backend && ruff check . && ruff format --check . && pytest
+# Backend (in the running container)
+docker compose exec backend sh -c "ruff check . && ruff format --check . && pytest"
 
 # Frontend
 cd frontend && npm run lint && npm run typecheck && npm run build

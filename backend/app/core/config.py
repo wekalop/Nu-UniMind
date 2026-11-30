@@ -50,10 +50,10 @@ class Settings(BaseSettings):
     embedding_model: str = "intfloat/multilingual-e5-small"
     embedding_dim: int = 384
 
-    # Vector DB (Qdrant Cloud). Credentials are checked only when retrieval is used.
-    qdrant_url: str = ""
-    qdrant_api_key: SecretStr = SecretStr("")
-    qdrant_collection: str = "unimind_documents"
+    # Vector DB
+    vector_db_url: str = ""
+    vector_db_api_key: SecretStr = SecretStr("")
+    vector_db_collection: str = "unimind_documents_onnx"
 
     @property
     def cors_origin_list(self) -> list[str]:

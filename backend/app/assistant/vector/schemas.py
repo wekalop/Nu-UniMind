@@ -15,6 +15,9 @@ class DocumentMetadata(BaseModel):
     version: str = Field(min_length=1)
     effective_date: date | None = None
     source_file: str = Field(min_length=1)
+    header_patterns: list[str] = Field(default_factory=list, exclude=True)
+    section_pattern: str | None = Field(default=None, exclude=True)
+    section_start_pattern: str | None = Field(default=None, exclude=True)
 
     @model_validator(mode="after")
     def require_bylaw_scope(self) -> "DocumentMetadata":
@@ -27,6 +30,7 @@ class DocumentChunk(DocumentMetadata):
     chunk_id: str
     page: int = Field(ge=1)
     text: str = Field(min_length=1)
+    section_title: str | None = None
 
 
 class SearchFilters(BaseModel):

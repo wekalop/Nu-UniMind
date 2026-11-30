@@ -1,95 +1,58 @@
-# Farha Phase 1 retrieval guide
+# Phase 1 retrieval guide
 
-Phase 1 covers one task: ingest the AI bylaws and retrieve relevant passages with
-source pages. The PDF is in `data/sources/bylaws/nu-ai-bylaws-2019.pdf`. Its labels are defined
-in the ingestion command: program `bsc-ai`, curriculum `2019`, document version `2019`.
-The exact effective date is unknown and remains empty. There are no JSON data files
-or generated reports for this feature.
+The ingestion command reads `data/sources/bylaws/nu-ai-bylaws-2019.pdf`, cleans each
+page, splits it into chunks, embeds them locally, and stores them in the Vector DB.
+Search embeds the question with the same model and returns passages with citations.
 
 ## Run
 
-Use the single root `.env` for Python and Docker. It contains `QDRANT_URL`,
-`QDRANT_API_KEY`, `QDRANT_COLLECTION`, `EMBEDDING_MODEL` and `EMBEDDING_DIM`.
-The API key is a Qdrant database key with write access. Embeddings run locally;
-no OpenAI key is needed.
-
-From the repo root:
+Install from the repo root with `pip install -e "./backend[dev]"`, then enter `backend/`.
+Use the root `.env` for `VECTOR_DB_URL`, `VECTOR_DB_API_KEY`, `VECTOR_DB_COLLECTION`,
+`EMBEDDING_MODEL` and `EMBEDDING_DIM`. Existing database connection settings are unchanged:
+Docker uses the `db` hostname; running Python locally needs `localhost`.
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
-pip install -e "./backend[dev]"
-cd backend
-
-# Check the PDF without uploading anything.
 python -m scripts.ingest --dry-run
-
-# Embed and upload to Qdrant Cloud.
 python -m scripts.ingest
-
-# Search the uploaded AI bylaws.
-python -m scripts.retrieval "What is the prerequisite for Machine Learning?" --program bsc-ai --curriculum-version 2019 --version 2019
-
-# An unsupported curriculum should return no passages.
-python -m scripts.retrieval "Machine Learning prerequisites" --program bsc-ai --curriculum-version 2023
+python -m scripts.retrieval "Machine Learning prerequisites" --program bsc-ai --curriculum-version 2019
 ```
 
-The commands print results and create no output files. Search prints passage text,
-similarity score, document title, page and version. Arabic uses JSON Unicode escapes
-so Windows terminals can display it safely. This is retrieved evidence, not a generated
-answer; Hassan's chat pipeline still needs to connect to it.
+The local runtime uses FastEmbed/ONNX, without PyTorch or an embedding API key.
+The first use downloads the model. Use a new collection when changing embedding
+runtimes; the local settings were migrated to a separate collection ending in `_onnx`.
+The previous collection remains untouched. Payloads include the `:onnx` model identifier
+so searches cannot silently use the earlier runtime's vectors.
 
-## Flow
-
-```mermaid
-flowchart LR
-    PDF[AI bylaws PDF] --> P[Read and clean each page]
-    P --> C[Split into chunks]
-    C --> E[Local passage embeddings]
-    E --> DB[(Qdrant Cloud)]
-    Q[Question] --> QE[Local query embedding]
-    QE --> S[Search with program and curriculum filters]
-    DB --> S
-    S --> R[Passages with source pages]
-```
-
-## Important functions
+## Important functions and values
 
 | Function | Purpose |
 |---|---|
-| `extract_pages(path)` | Reads selectable text and keeps 1-based page numbers. Arabic pages use layout extraction and bidi reordering to preserve reading order and numbers. Empty pages stop ingestion for review. |
-| `chunk_pages(pages, metadata)` | Splits each page separately and attaches its labels and citation. Stable chunk IDs prevent duplicate uploads of identical input. |
-| `get_embeddings()` | Loads the multilingual E5 model once per process, on CPU. Uses `passage: ` for document text and `query: ` for questions. |
-| `VectorStore.from_settings()` | Connects to Qdrant Cloud using the root settings. |
-| `VectorStore.ingest(chunks)` | Creates/checks the collection, embeds chunks and upserts them in batches. |
-| `VectorStore.search(kind, query, filters)` | Returns the best matching passages. Bylaws require program and curriculum filters, with no fallback to another curriculum. |
+| `extract_pages(path, header_patterns)` | Extract and clean text, applying source-specific headers passed from ingestion metadata. Skip blank/unreadable pages with warnings, retain original page numbers, and fail if no readable pages remain. Scanned pages still need OCR/manual review. |
+| `chunk_pages(pages, metadata)` | Respect section boundaries configured in source metadata, keep section titles on continuation chunks, and preserve page citations. Different course sections are not combined. Documents without a section pattern use ordinary page-based splitting. |
+| `get_embeddings()` | Load multilingual E5 through the local ONNX runtime once per process. Prefix passages with `passage: ` and questions with `query: `. |
+| `VectorStore.ingest(chunks)` | Embed and validate one document/version, upload it, then remove stale chunks for that same document/version. Other documents and versions remain stored. A failed embedding/upload does not trigger stale-chunk deletion. |
+| `VectorStore.search(kind, query, filters)` | Retrieve a candidate pool within program/curriculum scope. When the question contains a complete section title, prioritize that section; otherwise keep semantic ordering. The reported score remains cosine similarity, not answer confidence or the only ranking criterion. |
 
-## Numbers
+The starting settings are **800 characters per chunk**, **120 target overlap**,
+**384 embedding dimensions**, **32 texts per embedding batch**, and **top 3 results**.
+The supplied PDF has 50 pages. The dry run reports the current chunk count.
+Section recognition and its starting marker are configured in source metadata, not
+question-specific rules. For this bylaw, course boundaries are recognized only inside
+the course descriptions; preceding tables and rules retain page-based splitting. Section context continues onto the next readable page, but is reset after skipped pages.
 
-| Setting | Value and reason |
-|---|---|
-| Source | 50 PDF pages, producing 191 chunks. |
-| Chunk size | Maximum 800 characters, not tokens. |
-| Overlap | Target 120 characters between neighboring chunks on the same page. |
-| Embeddings | `intfloat/multilingual-e5-small`, producing 384-dimensional vectors for Arabic and English text. The same model embeds documents and questions. |
-| Batch size | 32 chunks per embedding/upload batch. |
-| Search | Top 3 passages by default; `--limit` changes this, up to 20. |
-| Similarity | Cosine similarity compares vector directions. Its score is not answer confidence. |
+## Curriculum selection and scope
 
-The model downloads on the first real run and is cached locally. Qdrant stores the
-vectors and source text in Cloud. The filters are stored as searchable metadata.
-An unrelated question can still return similar passages; the answer pipeline must
-check whether they actually support an answer.
+Use the student's saved program and curriculum, supplied by the chat pipeline.
+A student following the 2019 curriculum keeps that curriculum even when a newer
+curriculum applies to new cohorts. There is currently one document edition per
+curriculum; there are no amendments within a curriculum, so no date-based latest-version
+selection is applied. The document version remains available for citations/filtering.
+The exact effective date of the source is unknown and is not invented.
 
-## Demo and checks
+Run `python -m pytest`, `python -m ruff check .` and `python -m ruff format --check .`.
+Vector tests use in-memory storage and deterministic embeddings, without model downloads.
+The shared backend suite also contains PostgreSQL tests; CI provides that database.
 
-Show a search result, open its cited PDF page, then try the unsupported curriculum.
-In the real chat pipeline, the student's program/curriculum must come from their
-saved record. Results provide `text`, `title`, `page`, `version` and `document_id`.
-The methods are synchronous; an async API should call them in a worker thread.
-
-Run `python -m pytest` and `python -m ruff check .` from `backend/`. Tests use
-in-memory Qdrant and deterministic test vectors, without Cloud access or model downloads.
-They cover citations, duplicate prevention, filters and Arabic PDF number extraction.
-
-Catalog extraction, retrieval evaluation reports, other programs and transcript
-parsing are deferred. The existing chat endpoint remains a mock.
+Commands print their results and create no reports or JSON data files. Catalog
+extraction, transcript parsing and answer generation are outside this baseline.
+The existing chat pipeline still needs to call `VectorStore.search`.

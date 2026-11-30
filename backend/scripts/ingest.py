@@ -15,6 +15,13 @@ METADATA = DocumentMetadata(
     curriculum_version="2019",
     version="2019",
     source_file=SOURCE.name,
+    header_patterns=[r"^برنامج الذكاء"],
+    section_pattern=(
+        r"(?:(?<=\n\n)|\A)[A-Z]{2,5}[ \t]+\d{3}"
+        r"(?:[ \t]*(?:/|and)[ \t]*[A-Z]{2,5}[ \t]+\d{3})*"
+        r"[ \t]*:?[ \t]*(?:\(\d+[ \t]*(?:CH)?\)[ \t]*)?(?P<title>[^\n]+)"
+    ),
+    section_start_pattern=r"^COURSE DESCRIPTIONS\s*$",
 )
 
 
@@ -22,7 +29,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Ingest the AI bylaws into the Vector DB")
     parser.add_argument("--dry-run", action="store_true", help="Check extraction without uploading")
     args = parser.parse_args()
-    pages = extract_pages(SOURCE)
+    pages = extract_pages(SOURCE, METADATA.header_patterns)
     chunks = chunk_pages(pages, METADATA)
     print(f"Parsed {SOURCE.name}: {len(pages)} pages, {len(chunks)} chunks.")
     if not args.dry_run:

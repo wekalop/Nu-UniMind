@@ -52,7 +52,6 @@ logs/
 Thumbs.db
 
 # --- Claude Code local settings ---
-/CLAUDE.md
 .claude/settings.local.json
 
 # Local scratch files

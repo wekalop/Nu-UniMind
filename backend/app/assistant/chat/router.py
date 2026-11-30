@@ -9,9 +9,12 @@ from app.core.errors import ErrorResponse
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
-_examples = {mode: {"value": mock.model_dump()} for mode, mock in service.MOCK_ANSWERS.items()}
+_examples = {
+    mode: {"value": example.model_dump()} for mode, example in service.EXAMPLE_ANSWERS.items()
+}
 
 
+# Answer a question from the signed-in student in the chosen mode.
 @router.post(
     "",
     response_model=ChatResponse,
@@ -20,6 +23,7 @@ _examples = {mode: {"value": mock.model_dump()} for mode, mock in service.MOCK_A
         200: {"content": {"application/json": {"examples": _examples}}},
         401: {"model": ErrorResponse, "description": "Missing or invalid token"},
         422: {"model": ErrorResponse, "description": "Invalid request body"},
+        503: {"model": ErrorResponse, "description": "Document search or LLM unavailable"},
     },
 )
 def post_chat(body: ChatRequest) -> ChatResponse:

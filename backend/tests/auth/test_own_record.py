@@ -18,6 +18,9 @@ PUBLIC_ROUTES = {
     ("POST", "/auth/register/request-code"),
     ("POST", "/auth/register/verify"),
     ("POST", "/auth/register/password"),
+    ("POST", "/auth/password-reset/request-code"),
+    ("POST", "/auth/password-reset/verify"),
+    ("POST", "/auth/password-reset/password"),
 }
 
 

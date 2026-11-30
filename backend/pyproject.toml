@@ -17,6 +17,12 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "pyjwt>=2.8",
     "bcrypt>=4.1",
+    "qdrant-client>=1.20,<2",
+    "fastembed>=0.9,<1",
+    "langchain-core>=1,<2",
+    "langchain-text-splitters>=1,<2",
+    "pypdf>=6,<7",
+    "python-bidi>=0.6,<1",
 ]
 
 [project.optional-dependencies]

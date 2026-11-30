@@ -1,3 +1,5 @@
+"""Vector DB access, local embeddings, document ingestion and retrieval."""
+
 import re
 from functools import lru_cache
 from math import isfinite
@@ -27,12 +29,19 @@ class LocalEmbeddings(Embeddings):
 
 @lru_cache(maxsize=1)
 def get_embeddings() -> Embeddings:
+    settings = get_settings()
+    if (
+        settings.embedding_model != "intfloat/multilingual-e5-small"
+        or settings.embedding_dim != 384
+    ):
+        raise ValueError(
+            "Phase 1 requires EMBEDDING_MODEL=intfloat/multilingual-e5-small and EMBEDDING_DIM=384"
+        )
+
     from fastembed import TextEmbedding
     from fastembed.common.model_description import ModelSource, PoolingType
 
-    name = get_settings().embedding_model
-    if name != "intfloat/multilingual-e5-small":
-        raise ValueError("The local embedding adapter currently supports multilingual-e5-small")
+    name = settings.embedding_model
     if not any(model["model"] == name for model in TextEmbedding.list_supported_models()):
         TextEmbedding.add_custom_model(
             model=name,
@@ -63,12 +72,12 @@ class VectorStore:
     @classmethod
     def from_settings(cls) -> "VectorStore":
         settings = get_settings()
-        if not settings.vector_db_url or not settings.vector_db_api_key.get_secret_value():
-            raise ValueError("Fill VECTOR_DB_URL and VECTOR_DB_API_KEY in the root .env")
+        if not settings.vector_db_url:
+            raise ValueError("Fill VECTOR_DB_URL in the root .env")
         embeddings = get_embeddings()
         client = QdrantClient(
             url=settings.vector_db_url,
-            api_key=settings.vector_db_api_key.get_secret_value(),
+            api_key=settings.vector_db_api_key.get_secret_value() or None,
             timeout=30,
         )
         return cls(

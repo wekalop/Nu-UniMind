@@ -1,3 +1,5 @@
+"""Validated document metadata, chunks, search filters and retrieval results."""
+
 from datetime import date
 from typing import Literal
 

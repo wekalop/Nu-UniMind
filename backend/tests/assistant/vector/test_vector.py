@@ -8,7 +8,8 @@ from qdrant_client import QdrantClient
 
 from app.assistant.vector.ingestion import CHUNK_SIZE, chunk_pages, extract_pages
 from app.assistant.vector.schemas import DocumentMetadata, SearchFilters
-from app.assistant.vector.service import LocalEmbeddings, VectorStore
+from app.assistant.vector.service import LocalEmbeddings, VectorStore, get_embeddings
+from app.core.config import Settings
 from scripts.ingest import METADATA
 
 
@@ -269,3 +270,53 @@ def test_exact_section_title_is_prioritized_over_an_incidental_mention(store):
         "bylaw", "learning", {"program": "ai", "curriculum_version": "2019"}, limit=1
     )
     assert fallback[0].section_title == "Application Fees"
+
+
+@pytest.mark.parametrize(
+    "model,dimension",
+    [
+        ("another-model", 384),
+        ("intfloat/multilingual-e5-small", 768),
+    ],
+)
+def test_unsupported_embedding_settings_fail_before_model_loading(monkeypatch, model, dimension):
+    settings = Settings(_env_file=None, embedding_model=model, embedding_dim=dimension)
+    monkeypatch.setattr("app.assistant.vector.service.get_settings", lambda: settings)
+    get_embeddings.cache_clear()
+    with pytest.raises(ValueError, match="EMBEDDING_DIM=384"):
+        get_embeddings()
+
+
+@pytest.mark.parametrize(
+    "url,key",
+    [
+        ("http://localhost:6333", ""),
+        ("https://vector.example.test", "test-api-key"),
+    ],
+)
+def test_connection_accepts_optional_key_and_forwards_configured_key(monkeypatch, url, key):
+    settings = Settings(_env_file=None, vector_db_url=url, vector_db_api_key=key)
+    client = QdrantClient(":memory:")
+    arguments = {}
+
+    def connect(**kwargs):
+        arguments.update(kwargs)
+        return client
+
+    monkeypatch.setattr("app.assistant.vector.service.get_settings", lambda: settings)
+    monkeypatch.setattr("app.assistant.vector.service.get_embeddings", lambda: TestEmbeddings())
+    monkeypatch.setattr("app.assistant.vector.service.QdrantClient", connect)
+    store = VectorStore.from_settings()
+    try:
+        assert arguments["url"] == url
+        assert arguments["api_key"] == (key or None)
+    finally:
+        store.client.close()
+
+
+def test_connection_still_requires_a_url(monkeypatch):
+    monkeypatch.setattr(
+        "app.assistant.vector.service.get_settings", lambda: Settings(_env_file=None)
+    )
+    with pytest.raises(ValueError, match="VECTOR_DB_URL"):
+        VectorStore.from_settings()

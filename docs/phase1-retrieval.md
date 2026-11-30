@@ -11,6 +11,19 @@ Use the root `.env` for `VECTOR_DB_URL`, `VECTOR_DB_API_KEY`, `VECTOR_DB_COLLECT
 `EMBEDDING_MODEL` and `EMBEDDING_DIM`. Existing database connection settings are unchanged:
 Docker uses the `db` hostname; running Python locally needs `localhost`.
 
+Local backend settings always load the repository-root `.env`, regardless of the current
+working directory. Docker and CI continue to supply environment variables, which take
+precedence over the file.
+
+Phase 1 supports only `EMBEDDING_MODEL=intfloat/multilingual-e5-small` with
+`EMBEDDING_DIM=384`. Both settings must keep these values; unsupported combinations
+are rejected before model loading or collection creation. Supporting another model
+requires an adapter change and re-ingestion.
+
+`VECTOR_DB_URL` is required. For a local server without authentication, use
+`VECTOR_DB_URL=http://localhost:6333` and leave `VECTOR_DB_API_KEY` empty.
+Authenticated deployments still require their valid API key.
+
 ```powershell
 python -m scripts.ingest --dry-run
 python -m scripts.ingest

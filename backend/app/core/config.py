@@ -44,8 +44,8 @@ class Settings(BaseSettings):
     smtp_from: str = "UniMind <no-reply@unimind.local>"
 
     # LLM and embeddings
-    llm_provider: str = ""
-    llm_model: str = ""
+    llm_provider: str = "gemini"
+    llm_model: str = "gemini-2.5-flash"
     llm_api_key: SecretStr = SecretStr("")
     embedding_model: str = "intfloat/multilingual-e5-small"
     embedding_dim: int = 384

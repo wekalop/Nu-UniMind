@@ -78,6 +78,7 @@ docker compose up --build
 | API docs (Swagger) | http://localhost:8000/docs |
 | Health (liveness) | http://localhost:8000/health |
 | Health (DB ready) | http://localhost:8000/health/ready |
+| Vector DB dashboard | http://localhost:6333/dashboard |
 
 All settings live in the root `.env`, which Docker Compose reads. The backend has no `.env` of
 its own: it always runs in its container, which applies the database migrations on startup.
@@ -85,12 +86,17 @@ its own: it always runs in its container, which applies the database migrations 
 If `localhost` does not load on your machine, use `127.0.0.1` in the URLs above and set
 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` in `.env`.
 
+The assistant needs two things before it can answer: a Gemini key in `LLM_API_KEY`
+(free at aistudio.google.com), and the bylaws loaded once with the ingest command below.
+The first question after a rebuild is slow while the embedding model downloads.
+
 Useful commands while it runs:
 
 ```bash
 docker compose logs -f backend     # follow the API logs
 docker compose exec backend pytest # run the backend tests in the container
-docker compose down -v             # stop and delete the local database
+docker compose exec backend python -m scripts.ingest  # load the AI bylaws into the Vector DB
+docker compose down -v             # stop and delete the local database and Vector DB
 ```
 
 ### Run the frontend without Docker

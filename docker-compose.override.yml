@@ -6,12 +6,18 @@ services:
     ports:
       - "${DB_PORT:-5432}:5432"
 
+  vector-db:
+    ports:
+      - "${VECTOR_DB_PORT:-6333}:6333"
+
   backend:
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     volumes:
       - ./backend/app:/app/app
       - ./backend/tests:/app/tests
       - ./backend/scripts:/app/scripts
+      # Source documents for the ingestion script.
+      - ./data:/data:ro
 
   frontend:
     build:

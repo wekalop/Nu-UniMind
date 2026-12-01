@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 
 import { ApiError } from "@/lib/api";
 import { login } from "@/lib/auth";
+import { saveAccessToken } from "@/lib/session";
 import styles from "./LoginForm.module.css";
 
 export default function LoginForm() {
+  const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -28,8 +31,13 @@ export default function LoginForm() {
     setStatus("");
 
     try {
-      await login({ email, password });
-      setStatus("Sign-in request accepted.");
+      const response = await login({ email, password });
+
+      saveAccessToken(response.access_token);
+
+      setStatus("Sign-in successful.");
+
+      router.replace("/chat");
     } catch (error: unknown) {
       if (error instanceof ApiError && error.status === 401) {
         setError("Incorrect email or password. Please try again.");

@@ -131,10 +131,31 @@ erDiagram
 - A student cannot take the same course twice in the same term.
 - `status` is `completed`, `in_progress` or `withdrawn`. `mode` is `academic`, `docs` or `auto`. `role` is `user` or `assistant`.
 - A course appears once per curriculum, so it counts toward at most one requirement group.
+- A course may carry zero credit hours, because the bylaws list a few (Intensive English, remedial
+  mathematics), but never a negative number.
 - A requirement group must belong to the same curriculum as the course it is attached to.
 - A course cannot be its own prerequisite.
 - Deleting a student deletes their login, record and chats. Deleting a chat deletes its messages.
 - A student's chat list is read newest first through the index on `(student_id, created_at)`.
+
+## Seed data
+
+`backend/scripts/seed.py` loads one curriculum from a JSON file into the catalog tables: faculty,
+program, curriculum, requirement groups, courses and prerequisites. It inserts only what is
+missing, so running it twice changes nothing.
+
+```bash
+docker compose exec backend python -m scripts.seed
+docker compose exec backend python -m scripts.seed --file ../data/catalog/<name>.json --dry-run
+```
+
+The file it reads, `data/catalog/nu-ai-2019.json`, was transcribed from
+`data/sources/bylaws/nu-ai-bylaws-2019.pdf` (course tables on pages 18–23, study plan on pages
+24–27). Farha's catalog extraction produces the same shape, so a new program is a new file and no
+code change. The file's `notes` list what the bylaw leaves open: the Applied AI group states 30
+compulsory credits but lists 27, the study plan and the course tables disagree on two
+prerequisites, and prerequisites marked "or concurrent" are not stored, because the schema models
+a course you must finish first.
 
 ## Differences from the class diagram
 

@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { clearAccessToken, getAccessToken } from "@/lib/session";
 
 /** Error body returned by every API failure: {"error": {code, message, request_id}}. */
 export class ApiError extends Error {
@@ -14,23 +15,54 @@ export class ApiError extends Error {
 }
 
 /**
- * Thin fetch wrapper for the UniMind API. Feature code calls this instead of `fetch`,
- * so the base URL, JSON handling and error format live in one place.
- * Quote `requestId` when reporting a bug: it matches the API log lines.
+ * Thin fetch wrapper for the UniMind API.
+ * Handles JSON, authentication and API errors.
  */
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function apiFetch<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const headers = new Headers(init.headers);
+
+  if (!headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const token = getAccessToken();
+  const isPublicAuthRoute = path.startsWith("/auth/");
+  const usesSessionToken = Boolean(token && !isPublicAuthRoute);
+
+  if (token && !isPublicAuthRoute) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
   const response = await fetch(`${env.apiUrl}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init.headers },
+    headers,
   });
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      usesSessionToken &&
+      getAccessToken() === token
+    ) {
+      clearAccessToken();
+
+      if (typeof window !== "undefined") {
+        window.location.replace("/");
+      }
+    }
+
     const body = await response.json().catch(() => null);
+
     throw new ApiError(
       response.status,
       body?.error?.code ?? "unknown_error",
       body?.error?.message ?? response.statusText,
-      body?.error?.request_id ?? response.headers.get("X-Request-ID") ?? undefined,
+      body?.error?.request_id ??
+      response.headers.get("X-Request-ID") ??
+      undefined,
     );
   }
 

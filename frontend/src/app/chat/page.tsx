@@ -104,7 +104,23 @@ export default function ChatPage() {
         assistantMessage,
       ]);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
+      if (error instanceof ApiError) {
+        if (error.status === 401) {
+          return;
+        }
+
+        if (error.status === 503) {
+          setError(
+            "The assistant is temporarily unavailable. Please try again later.",
+          );
+          return;
+        }
+      }
+
+      if (error instanceof TypeError) {
+        setError(
+          "Unable to connect to UniMind. Please check your internet connection and try again.",
+        );
         return;
       }
 
@@ -145,7 +161,10 @@ export default function ChatPage() {
           className={styles.conversation}
           aria-label="Academic conversation"
         >
-          <MessageList messages={messages} />
+          <MessageList
+            messages={messages}
+            isSending={isSending}
+          />
 
           <div className={styles.composerArea}>
             {error && (

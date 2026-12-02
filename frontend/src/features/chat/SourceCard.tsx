@@ -2,37 +2,41 @@ import type { Source } from "@/lib/chat";
 import styles from "./SourceCard.module.css";
 
 type SourceCardProps = {
+  id: string;
   source: Source;
   number: number;
 };
 
+// One source as a compact row that opens to show its excerpt. The row leads with the
+// excerpt's first line (what the passage is about), since most sources share one document.
 export default function SourceCard({
+  id,
   source,
   number,
 }: SourceCardProps) {
+  const [firstLine, ...rest] = source.excerpt?.trim().split("\n") ?? [];
+  const heading = firstLine?.replace(/…$/, "") || source.title;
+  const excerpt = rest.join("\n").trim();
+
   return (
-    <article className={styles.card}>
-      <div className={styles.header}>
-        <span className={styles.number}>
-          [{number}]
+    <details id={id} className={styles.card}>
+      <summary className={styles.summary}>
+        <span className={styles.number}>{number}</span>
+
+        <span className={styles.details}>
+          <span className={styles.title}>{heading}</span>
+
+          <span className={styles.metadata}>
+            Page {source.page} · Version {source.version} · {source.title}
+          </span>
         </span>
 
-        <div className={styles.details}>
-          <h3 className={styles.title}>
-            {source.title}
-          </h3>
+        {excerpt && (
+          <span className={styles.chevron} aria-hidden="true" />
+        )}
+      </summary>
 
-          <p className={styles.metadata}>
-            Page {source.page} · Version {source.version}
-          </p>
-        </div>
-      </div>
-
-      {source.excerpt?.trim() && (
-        <p className={styles.excerpt}>
-          {source.excerpt}
-        </p>
-      )}
-    </article>
+      {excerpt && <p className={styles.excerpt}>{excerpt}</p>}
+    </details>
   );
 }

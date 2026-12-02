@@ -1,0 +1,59 @@
+.answer {
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.paragraph {
+  margin: 0;
+}
+
+.paragraph + .paragraph,
+.paragraph + .list,
+.list + .paragraph {
+  margin-top: 10px;
+}
+
+.list {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.list li + li {
+  margin-top: 4px;
+}
+
+.list li::marker {
+  color: var(--blue);
+}
+
+.citation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 3px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--sky-tint);
+  color: var(--status-progress-fg);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 2px;
+}
+
+button.citation {
+  cursor: pointer;
+}
+
+button.citation:hover {
+  background: var(--sky);
+}
+
+button.citation:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}

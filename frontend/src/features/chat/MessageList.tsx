@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import type { ChatMessage } from "./types";
+import AnswerText from "./AnswerText";
 import SourceCard from "./SourceCard";
 import styles from "./MessageList.module.css";
 
@@ -71,9 +72,17 @@ export default function MessageList({
                 : "Academic Assistant"}
             </span>
 
-            <p className={styles.messageContent}>
-              {message.content}
-            </p>
+            {message.role === "assistant" ? (
+              <AnswerText
+                text={message.content}
+                sourceIdPrefix={`source-${message.id}`}
+                sourceCount={message.sources?.length ?? 0}
+              />
+            ) : (
+              <p className={styles.messageContent}>
+                {message.content}
+              </p>
+            )}
 
             {message.role === "assistant" &&
               message.sources &&
@@ -83,7 +92,7 @@ export default function MessageList({
                   aria-label="Answer sources"
                 >
                   <h2 className={styles.sourcesHeading}>
-                    Sources
+                    Sources ({message.sources.length})
                   </h2>
 
                   <div className={styles.sourceList}>
@@ -91,6 +100,7 @@ export default function MessageList({
                       (source, index) => (
                         <SourceCard
                           key={`${message.id}-${index}`}
+                          id={`source-${message.id}-${index + 1}`}
                           source={source}
                           number={index + 1}
                         />

@@ -72,7 +72,7 @@
 .sourceList {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 6px;
 }
 
 .thinking {

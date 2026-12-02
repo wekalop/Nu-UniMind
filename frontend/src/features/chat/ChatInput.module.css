@@ -1,6 +1,6 @@
 .composer {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 12px;
   padding: 8px 12px;
   background: var(--surface);
@@ -16,12 +16,16 @@
   flex: 1;
   min-width: 0;
   min-height: var(--touch-target);
+  max-height: 160px;
   padding: 8px;
   border: none;
   outline: none;
+  resize: none;
+  overflow-y: auto;
   background: transparent;
   color: var(--ink);
   font-size: 14px;
+  line-height: 1.5;
 }
 
 .input::placeholder {

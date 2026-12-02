@@ -1,6 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import {
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+
 import styles from "./ChatInput.module.css";
 
 type ChatInputProps = {
@@ -14,9 +19,7 @@ export default function ChatInput({
 }: ChatInputProps) {
   const [question, setQuestion] = useState("");
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
+  function submitQuestion() {
     const trimmedQuestion = question.trim();
 
     if (!trimmedQuestion || disabled) {
@@ -27,22 +30,41 @@ export default function ChatInput({
     setQuestion("");
   }
 
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    submitQuestion();
+  }
+
+  function handleKeyDown(
+    event: KeyboardEvent<HTMLTextAreaElement>,
+  ) {
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
+
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      submitQuestion();
+    }
+  }
+
   return (
     <form
       className={styles.composer}
       onSubmit={handleSubmit}
     >
-      <input
+      <textarea
         className={styles.input}
-        type="text"
         value={question}
         onChange={(event) =>
           setQuestion(event.target.value)
         }
+        onKeyDown={handleKeyDown}
         placeholder="Ask a follow-up..."
         aria-label="Ask UniMind a question"
         disabled={disabled}
         autoComplete="off"
+        rows={2}
       />
 
       <button

@@ -75,6 +75,15 @@
   gap: 10px;
 }
 
+.thinking {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.7;
+  opacity: 0.7;
+}
+
 @media (max-width: 800px) {
   .messageList {
     padding: 16px;

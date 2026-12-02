@@ -8,10 +8,12 @@ import styles from "./MessageList.module.css";
 
 type MessageListProps = {
   messages: ChatMessage[];
+  isSending?: boolean;
 };
 
 export default function MessageList({
   messages,
+  isSending = false,
 }: MessageListProps) {
   const messageListRef = useRef<HTMLDivElement>(null);
 
@@ -39,7 +41,7 @@ export default function MessageList({
     return () => {
       resizeObserver.disconnect();
     };
-  }, [messages]);
+  }, [messages, isSending]);
 
   return (
     <div
@@ -52,18 +54,16 @@ export default function MessageList({
       {messages.map((message) => (
         <div
           key={message.id}
-          className={`${styles.messageRow} ${
-            message.role === "user"
-              ? styles.userRow
-              : styles.assistantRow
-          }`}
+          className={`${styles.messageRow} ${message.role === "user"
+            ? styles.userRow
+            : styles.assistantRow
+            }`}
         >
           <div
-            className={`${styles.messageBubble} ${
-              message.role === "user"
-                ? styles.userBubble
-                : styles.assistantBubble
-            }`}
+            className={`${styles.messageBubble} ${message.role === "user"
+              ? styles.userBubble
+              : styles.assistantBubble
+              }`}
           >
             <span className={styles.messageLabel}>
               {message.role === "user"
@@ -102,6 +102,27 @@ export default function MessageList({
           </div>
         </div>
       ))}
+
+      {isSending && (
+        <div
+          className={`${styles.messageRow} ${styles.assistantRow}`}
+        >
+          <div
+            className={`${styles.messageBubble} ${styles.assistantBubble}`}
+          >
+            <span className={styles.messageLabel}>
+              Academic Assistant
+            </span>
+
+            <p
+              className={styles.thinking}
+              role="status"
+            >
+              Thinking...
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

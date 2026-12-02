@@ -19,6 +19,7 @@ import { ApiError } from "@/lib/api";
 import {
   clearAccessToken,
   getAccessToken,
+  getStudentId,
   SESSION_CHANGE_EVENT,
 } from "@/lib/session";
 
@@ -153,9 +154,11 @@ export default function ChatPage() {
     return null;
   }
 
+  const studentId = getStudentId(token);
+
   return (
     <div className={styles.layout}>
-      <ChatSidebar onSignOut={handleSignOut} />
+      <ChatSidebar onSignOut={handleSignOut} studentId={studentId} />
 
       <main className={styles.main}>
         <header className={styles.header}>
@@ -180,6 +183,7 @@ export default function ChatPage() {
           <MessageList
             messages={messages}
             isSending={isSending}
+            studentId={studentId}
           />
 
           <div className={styles.composerArea}>

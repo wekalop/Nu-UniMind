@@ -4,17 +4,21 @@ import { useEffect, useRef } from "react";
 
 import type { ChatMessage } from "./types";
 import AnswerText from "./AnswerText";
+import AssistantAvatar from "./AssistantAvatar";
+import StudentAvatar from "./StudentAvatar";
 import SourceCard from "./SourceCard";
 import styles from "./MessageList.module.css";
 
 type MessageListProps = {
   messages: ChatMessage[];
   isSending?: boolean;
+  studentId: string;
 };
 
 export default function MessageList({
   messages,
   isSending = false,
+  studentId,
 }: MessageListProps) {
   const messageListRef = useRef<HTMLDivElement>(null);
 
@@ -60,6 +64,8 @@ export default function MessageList({
             : styles.assistantRow
             }`}
         >
+          {message.role === "assistant" && <AssistantAvatar />}
+
           <div
             className={`${styles.messageBubble} ${message.role === "user"
               ? styles.userBubble
@@ -110,6 +116,8 @@ export default function MessageList({
                 </section>
               )}
           </div>
+
+          {message.role === "user" && <StudentAvatar seed={studentId} />}
         </div>
       ))}
 
@@ -117,6 +125,8 @@ export default function MessageList({
         <div
           className={`${styles.messageRow} ${styles.assistantRow}`}
         >
+          <AssistantAvatar thinking />
+
           <div
             className={`${styles.messageBubble} ${styles.assistantBubble}`}
           >

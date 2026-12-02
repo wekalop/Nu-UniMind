@@ -15,6 +15,7 @@ import ChatInput from "@/features/chat/ChatInput";
 import type { ChatMessage } from "@/features/chat/types";
 import { streamChat } from "@/lib/chat";
 import { ApiError } from "@/lib/api";
+import { getProfile, type Profile } from "@/lib/profile";
 
 import {
   clearAccessToken,
@@ -41,6 +42,7 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
+  const [profile, setProfile] = useState<Profile | null>(null);
 
   const requestInProgress = useRef(false);
   const activeRequest = useRef<AbortController | null>(null);
@@ -56,6 +58,20 @@ export default function ChatPage() {
       router.replace("/");
     }
     return () => activeRequest.current?.abort();
+  }, [router, token]);
+
+  // Load the student's profile; a student who has not given their name and ID yet is asked first.
+  useEffect(() => {
+    if (!token) return;
+    getProfile()
+      .then((loaded) => {
+        if (!loaded.name || !loaded.student_no) {
+          router.replace("/profile");
+          return;
+        }
+        setProfile(loaded);
+      })
+      .catch(() => {});
   }, [router, token]);
 
   function handleSignOut() {
@@ -158,7 +174,12 @@ export default function ChatPage() {
 
   return (
     <div className={styles.layout}>
-      <ChatSidebar onSignOut={handleSignOut} studentId={studentId} />
+      <ChatSidebar
+        onSignOut={handleSignOut}
+        studentId={studentId}
+        name={profile?.name ?? null}
+        studentNo={profile?.student_no ?? null}
+      />
 
       <main className={styles.main}>
         <header className={styles.header}>

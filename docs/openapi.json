@@ -640,6 +640,108 @@
         }
       }
     },
+    "/me": {
+      "get": {
+        "tags": [
+          "records"
+        ],
+        "summary": "Get Profile",
+        "operationId": "get_profile_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/me/profile": {
+      "put": {
+        "tags": [
+          "records"
+        ],
+        "summary": "Save Profile",
+        "operationId": "save_profile_me_profile_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Student ID linked to another account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/me/record": {
       "put": {
         "tags": [
@@ -1321,6 +1423,71 @@
           "created_at"
         ],
         "title": "Message"
+      },
+      "Profile": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "student_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student No"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "Profile",
+        "description": "The signed-in student's profile. Name and ID stay empty until the student adds them."
+      },
+      "ProfileIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 2,
+            "title": "Name",
+            "examples": [
+              "Hassan Medhat"
+            ]
+          },
+          "student_no": {
+            "type": "string",
+            "pattern": "^\\d{4,12}$",
+            "title": "Student No",
+            "description": "The university ID number, digits only.",
+            "examples": [
+              "221002446"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "student_no"
+        ],
+        "title": "ProfileIn",
+        "description": "What the student fills in right after registering."
       },
       "Program": {
         "properties": {

@@ -227,3 +227,39 @@ def test_llm_adapter_streams_provider_chunks_and_skips_empty_chunks(monkeypatch)
     assert list(pipeline.llm.stream("Rules", "Question")) == ["First ", "second"]
     assert calls[0]["contents"] == "Question"
     assert calls[0]["config"].system_instruction == "Rules"
+
+
+def test_academic_prompt_says_who_the_student_is(fake):
+    _, prompts = fake(PASSAGES)
+
+    pipeline.answer("What does CSAI 201 need?", "academic")
+
+    assert prompts[0].startswith(f"Student: {pipeline.DEMO_STUDENT}\n\nPassages:")
+
+
+def test_docs_prompt_has_no_student_line(fake):
+    _, prompts = fake(PASSAGES)
+
+    pipeline.answer("How do I get a transcript?", "docs")
+
+    assert prompts[0].startswith("Passages:")
+
+
+def test_excerpt_joins_pdf_line_wraps_and_keeps_paragraphs():
+    text = "CSCI 207: Data Structures\n\nPrerequisites: CSCI 112\nObject Oriented Programming"
+
+    assert pipeline._excerpt(text) == (
+        "CSCI 207: Data Structures\n\nPrerequisites: CSCI 112 Object Oriented Programming"
+    )
+
+
+def test_long_excerpt_is_cut_at_a_word():
+    excerpt = pipeline._excerpt("word " * 100)
+
+    assert excerpt.endswith("word…")
+    assert len(excerpt) <= pipeline.EXCERPT_LENGTH + 1
+
+
+def test_system_prompt_asks_for_plain_text():
+    assert "no Markdown" in system_prompt("academic")
+    assert "procedure documents" in system_prompt("docs")

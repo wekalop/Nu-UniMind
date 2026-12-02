@@ -15,6 +15,16 @@ export function getAccessToken(): string | null {
   return sessionStorage.getItem(TOKEN_KEY);
 }
 
+// The student id inside the token (its "sub"), for display only; the API still verifies the token.
+export function getStudentId(token: string): string {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return String(JSON.parse(atob(payload)).sub ?? "student");
+  } catch {
+    return "student";
+  }
+}
+
 export function clearAccessToken(): void {
   if (typeof window !== "undefined") {
     sessionStorage.removeItem(TOKEN_KEY);

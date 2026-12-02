@@ -3,17 +3,22 @@
 import { useEffect, useRef } from "react";
 
 import type { ChatMessage } from "./types";
+import AnswerText from "./AnswerText";
+import AssistantAvatar from "./AssistantAvatar";
+import StudentAvatar from "./StudentAvatar";
 import SourceCard from "./SourceCard";
 import styles from "./MessageList.module.css";
 
 type MessageListProps = {
   messages: ChatMessage[];
   isSending?: boolean;
+  studentId: string;
 };
 
 export default function MessageList({
   messages,
   isSending = false,
+  studentId,
 }: MessageListProps) {
   const messageListRef = useRef<HTMLDivElement>(null);
 
@@ -59,6 +64,8 @@ export default function MessageList({
             : styles.assistantRow
             }`}
         >
+          {message.role === "assistant" && <AssistantAvatar />}
+
           <div
             className={`${styles.messageBubble} ${message.role === "user"
               ? styles.userBubble
@@ -71,9 +78,17 @@ export default function MessageList({
                 : "Academic Assistant"}
             </span>
 
-            <p className={styles.messageContent}>
-              {message.content}
-            </p>
+            {message.role === "assistant" ? (
+              <AnswerText
+                text={message.content}
+                sourceIdPrefix={`source-${message.id}`}
+                sourceCount={message.sources?.length ?? 0}
+              />
+            ) : (
+              <p className={styles.messageContent}>
+                {message.content}
+              </p>
+            )}
 
             {message.role === "assistant" &&
               message.sources &&
@@ -83,7 +98,7 @@ export default function MessageList({
                   aria-label="Answer sources"
                 >
                   <h2 className={styles.sourcesHeading}>
-                    Sources
+                    Sources ({message.sources.length})
                   </h2>
 
                   <div className={styles.sourceList}>
@@ -91,6 +106,7 @@ export default function MessageList({
                       (source, index) => (
                         <SourceCard
                           key={`${message.id}-${index}`}
+                          id={`source-${message.id}-${index + 1}`}
                           source={source}
                           number={index + 1}
                         />
@@ -100,6 +116,8 @@ export default function MessageList({
                 </section>
               )}
           </div>
+
+          {message.role === "user" && <StudentAvatar seed={studentId} />}
         </div>
       ))}
 
@@ -107,6 +125,8 @@ export default function MessageList({
         <div
           className={`${styles.messageRow} ${styles.assistantRow}`}
         >
+          <AssistantAvatar thinking />
+
           <div
             className={`${styles.messageBubble} ${styles.assistantBubble}`}
           >

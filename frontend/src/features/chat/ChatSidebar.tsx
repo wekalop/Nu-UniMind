@@ -1,12 +1,15 @@
 import UniMindBrand from "@/components/UniMindBrand";
+import StudentAvatar from "./StudentAvatar";
 import styles from "./ChatSidebar.module.css";
 
 type ChatSidebarProps = {
   onSignOut: () => void;
+  studentId: string;
 };
 
 export default function ChatSidebar({
   onSignOut,
+  studentId,
 }: ChatSidebarProps) {
   return (
     <aside className={styles.sidebar}>
@@ -46,9 +49,7 @@ export default function ChatSidebar({
       </section>
 
       <div className={styles.profile}>
-        <span className={styles.avatar}>
-          ST
-        </span>
+        <StudentAvatar seed={studentId} size={40} />
 
         <div className={styles.profileDetails}>
           <strong>Student</strong>

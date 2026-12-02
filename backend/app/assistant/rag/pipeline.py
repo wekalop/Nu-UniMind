@@ -20,9 +20,11 @@ logger = logging.getLogger(__name__)
 # Demo: the student record is skipped, so every student gets the AI 2019 bylaws.
 # Later this comes from getStudentData (the student's program and curriculum version).
 DEMO_SCOPE = {"program": "bsc-ai", "curriculum_version": "2019"}
-PASSAGE_LIMIT = 4
+DEMO_STUDENT = "BSc Artificial Intelligence student, 2019 curriculum (no course record yet)"
+PASSAGE_LIMIT = 6
 EXCERPT_LENGTH = 300
 CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
+LINE_BREAK = re.compile(r"(?<!\n)\n(?!\n)")
 
 NOT_FOUND = {
     "academic": "I couldn't find this in the bylaws I have, so I can't answer it reliably.",
@@ -51,10 +53,26 @@ def _search(question: str, mode: Mode) -> list[SearchResult]:
         ) from error
 
 
+# The message for the LLM; Academic mode also says who the student is.
+def _prompt(question: str, mode: Mode, passages: list[SearchResult]) -> str:
+    student = DEMO_STUDENT if mode == "academic" else None
+    return build_prompt(question, passages, student)
+
+
+# A short, readable excerpt for a source card: the PDF's line wraps joined into spaces,
+# paragraph breaks kept, and cut at a word with "…".
+def _excerpt(text: str) -> str:
+    text = LINE_BREAK.sub(" ", text.strip())
+    if len(text) <= EXCERPT_LENGTH:
+        return text
+    cut = text[:EXCERPT_LENGTH].rsplit(maxsplit=1)[0]
+    return cut.rstrip(",.;:") + "…"
+
+
 # Ask the LLM, turning any provider failure into a clear 503.
 def _ask_llm(question: str, mode: Mode, passages: list[SearchResult]) -> str:
     try:
-        return llm.generate(system_prompt(mode), build_prompt(question, passages))
+        return llm.generate(system_prompt(mode), _prompt(question, mode, passages))
     except Exception as error:
         logger.exception("LLM call failed")
         raise AppError(
@@ -84,7 +102,7 @@ def _cite(text: str, passages: list[SearchResult]) -> ChatResponse:
             title=passages[old - 1].title,
             page=passages[old - 1].page,
             version=passages[old - 1].version,
-            excerpt=passages[old - 1].text[:EXCERPT_LENGTH],
+            excerpt=_excerpt(passages[old - 1].text),
             document_id=passages[old - 1].document_id,
         )
         for old in order
@@ -110,7 +128,7 @@ def stream(question: str, mode: Mode) -> Iterator[str | ChatResponse]:
         return
     parts: list[str] = []
     try:
-        for text in llm.stream(system_prompt(mode), build_prompt(question, passages)):
+        for text in llm.stream(system_prompt(mode), _prompt(question, mode, passages)):
             parts.append(text)
             yield text
     except Exception as error:

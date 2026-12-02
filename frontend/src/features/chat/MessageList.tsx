@@ -103,7 +103,7 @@ export default function MessageList({
         </div>
       ))}
 
-      {isSending && (
+      {isSending && messages.at(-1)?.role !== "assistant" && (
         <div
           className={`${styles.messageRow} ${styles.assistantRow}`}
         >

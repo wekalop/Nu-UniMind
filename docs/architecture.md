@@ -108,7 +108,10 @@ Flow: verify token → retrieve passages → stream Gemini text → finalize cit
 With no passages, only `done` is sent with the existing not-found answer. Once streaming starts,
 HTTP status is 200, so failures use the `error` event. Authentication and validation still use
 normal HTTP errors. The frontend must read the POST response using `fetch`; `EventSource`
-does not send this JSON body or bearer header. The current UI still uses the default JSON response.
+does not send this JSON body or bearer header. The chat UI reads these events and updates one
+assistant message as text arrives, then replaces it with the final answer and source cards.
+Failed or interrupted streams discard the incomplete draft. Leaving chat or signing out aborts
+the active request; Send stays disabled until the request finishes.
 This increment does not save conversations. It adds no dependencies, timers, queues, or retries.
 
 ## Environments

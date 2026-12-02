@@ -13,7 +13,7 @@ import MessageList from "@/features/chat/MessageList";
 import ChatInput from "@/features/chat/ChatInput";
 
 import type { ChatMessage } from "@/features/chat/types";
-import { sendChat } from "@/lib/chat";
+import { streamChat } from "@/lib/chat";
 import { ApiError } from "@/lib/api";
 
 import {
@@ -42,6 +42,7 @@ export default function ChatPage() {
   const [error, setError] = useState("");
 
   const requestInProgress = useRef(false);
+  const activeRequest = useRef<AbortController | null>(null);
 
   const token = useSyncExternalStore(
     subscribe,
@@ -53,9 +54,11 @@ export default function ChatPage() {
     if (!getAccessToken()) {
       router.replace("/");
     }
+    return () => activeRequest.current?.abort();
   }, [router, token]);
 
   function handleSignOut() {
+    activeRequest.current?.abort();
     clearAccessToken();
     router.replace("/");
   }
@@ -86,24 +89,36 @@ export default function ChatPage() {
       userMessage,
     ]);
 
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    const assistantId = crypto.randomUUID();
+    let draft = "";
+
+    function updateAssistant(content: string, sources?: ChatMessage["sources"]) {
+      const message: ChatMessage = {
+        id: assistantId, role: "assistant", content, sources,
+      };
+      setMessages((previous) =>
+        previous.some((item) => item.id === assistantId)
+          ? previous.map((item) => item.id === assistantId ? message : item)
+          : [...previous, message],
+      );
+    }
+
     try {
-      const response = await sendChat(
+      const response = await streamChat(
         "academic",
         trimmedQuestion,
+        (text) => {
+          draft += text;
+          updateAssistant(draft);
+        },
+        controller.signal,
       );
-
-      const assistantMessage: ChatMessage = {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        content: response.answer,
-        sources: response.sources,
-      };
-
-      setMessages((previous) => [
-        ...previous,
-        assistantMessage,
-      ]);
+      updateAssistant(response.answer, response.sources);
     } catch (error) {
+      setMessages((previous) => previous.filter((item) => item.id !== assistantId));
+      if (controller.signal.aborted) return;
       if (error instanceof ApiError) {
         if (error.status === 401) {
           return;
@@ -128,6 +143,7 @@ export default function ChatPage() {
         "Unable to send your message. Please try again.",
       );
     } finally {
+      activeRequest.current = null;
       requestInProgress.current = false;
       setIsSending(false);
     }

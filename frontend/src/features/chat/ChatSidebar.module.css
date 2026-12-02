@@ -1,0 +1,132 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  height: 100%;
+  min-height: 0;
+  flex-shrink: 0;
+  padding: 24px 16px;
+  background: var(--navy);
+  color: var(--surface);
+}
+
+.brand {
+  padding: 0 8px;
+  margin-bottom: 32px;
+}
+
+.navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.navigation button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--touch-target);
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--surface);
+  text-align: left;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.navigation button:disabled {
+  opacity: 0.75;
+  cursor: default;
+}
+
+.navigation .active {
+  background: color-mix(in srgb,
+      var(--blue) 20%,
+      var(--navy));
+  font-weight: 600;
+}
+
+.activeDot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.recentChats {
+  margin-top: 32px;
+  padding: 0 12px;
+}
+
+.recentChats h2 {
+  margin: 0 0 16px;
+  color: var(--sky);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.recentChats p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sky);
+}
+
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb,
+      var(--blue) 15%,
+      var(--navy));
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--sky);
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profileDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.signOut {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--sky);
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.signOut:hover {
+  text-decoration: underline;
+}
+
+.navigation button:focus-visible,
+.signOut:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}

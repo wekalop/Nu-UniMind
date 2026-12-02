@@ -66,7 +66,8 @@ class Requirement(Base):
 
 class Course(Base):
     __tablename__ = "courses"
-    __table_args__ = (CheckConstraint("credits > 0", name="credits_positive"),)
+    # A bylaw may list a course worth no credit hours, so the catalog holds it too.
+    __table_args__ = (CheckConstraint("credits >= 0", name="credits_not_negative"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(30), unique=True)

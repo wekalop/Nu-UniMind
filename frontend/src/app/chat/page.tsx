@@ -1,13 +1,28 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useRouter } from "next/navigation";
+
+import ChatSidebar from "@/features/chat/ChatSidebar";
+import MessageList from "@/features/chat/MessageList";
+import ChatInput from "@/features/chat/ChatInput";
+
+import type { ChatMessage } from "@/features/chat/types";
+import { sendChat } from "@/lib/chat";
+import { ApiError } from "@/lib/api";
 
 import {
   clearAccessToken,
   getAccessToken,
   SESSION_CHANGE_EVENT,
 } from "@/lib/session";
+
+import styles from "./page.module.css";
 
 function subscribe(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -21,6 +36,12 @@ function subscribe(callback: () => void) {
 
 export default function ChatPage() {
   const router = useRouter();
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isSending, setIsSending] = useState(false);
+  const [error, setError] = useState("");
+
+  const requestInProgress = useRef(false);
 
   const token = useSyncExternalStore(
     subscribe,
@@ -39,17 +60,126 @@ export default function ChatPage() {
     router.replace("/");
   }
 
+  async function handleSend(question: string) {
+    const trimmedQuestion = question.trim();
+
+    if (
+      !trimmedQuestion ||
+      requestInProgress.current ||
+      !getAccessToken()
+    ) {
+      return;
+    }
+
+    requestInProgress.current = true;
+    setIsSending(true);
+    setError("");
+
+    const userMessage: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: trimmedQuestion,
+    };
+
+    setMessages((previous) => [
+      ...previous,
+      userMessage,
+    ]);
+
+    try {
+      const response = await sendChat(
+        "academic",
+        trimmedQuestion,
+      );
+
+      const assistantMessage: ChatMessage = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: response.answer,
+        sources: response.sources,
+      };
+
+      setMessages((previous) => [
+        ...previous,
+        assistantMessage,
+      ]);
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.status === 401) {
+          return;
+        }
+
+        if (error.status === 503) {
+          setError(
+            "The assistant is temporarily unavailable. Please try again later.",
+          );
+          return;
+        }
+      }
+
+      if (error instanceof TypeError) {
+        setError(
+          "Unable to connect to UniMind. Please check your internet connection and try again.",
+        );
+        return;
+      }
+
+      setError(
+        "Unable to send your message. Please try again.",
+      );
+    } finally {
+      requestInProgress.current = false;
+      setIsSending(false);
+    }
+  }
+
   if (!token) {
     return null;
   }
 
   return (
-    <main>
-      <h1>UniMind Chat</h1>
+    <div className={styles.layout}>
+      <ChatSidebar onSignOut={handleSignOut} />
 
-      <button type="button" onClick={handleSignOut}>
-        Sign out
-      </button>
-    </main>
+      <main className={styles.main}>
+        <header className={styles.header}>
+          <div>
+            <h1>Ask UniMind</h1>
+            <p>Academic Assistant</p>
+          </div>
+
+          <button
+            type="button"
+            className={styles.mobileSignOut}
+            onClick={handleSignOut}
+          >
+            Sign out
+          </button>
+        </header>
+
+        <section
+          className={styles.conversation}
+          aria-label="Academic conversation"
+        >
+          <MessageList
+            messages={messages}
+            isSending={isSending}
+          />
+
+          <div className={styles.composerArea}>
+            {error && (
+              <p className={styles.error} role="alert">
+                {error}
+              </p>
+            )}
+
+            <ChatInput
+              onSend={handleSend}
+              disabled={isSending}
+            />
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }

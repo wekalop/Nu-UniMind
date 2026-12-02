@@ -25,6 +25,7 @@
 
 .messageBubble {
   max-width: 80%;
+  min-width: 0;
   padding: 16px 20px;
   border-radius: var(--radius-md);
   overflow-wrap: anywhere;
@@ -53,6 +54,25 @@
   font-size: 15px;
   line-height: 1.7;
   white-space: pre-wrap;
+}
+
+.sources {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.sourcesHeading {
+  margin: 0 0 10px;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sourceList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
 
 @media (max-width: 800px) {

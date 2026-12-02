@@ -18,6 +18,9 @@ COPY tests ./tests
 RUN useradd --create-home appuser
 USER appuser
 
+ENV FASTEMBED_CACHE_PATH=/home/appuser/.cache/fastembed
+RUN python -c "from app.assistant.vector.service import get_embeddings; get_embeddings()"
+
 EXPOSE 8000
 
 # Apply migrations, then serve.

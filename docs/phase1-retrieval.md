@@ -31,7 +31,15 @@ python -m scripts.retrieval "Machine Learning prerequisites" --program bsc-ai --
 ```
 
 The local runtime uses FastEmbed/ONNX, without PyTorch or an embedding API key.
-The first use downloads the model. Use a new collection when changing embedding
+Running Python locally downloads the model on first use. Docker downloads and loads
+it during the backend image build, as `appuser`, into
+`/home/appuser/.cache/fastembed`. The running container uses the same cache, so its
+first question does not need to download the model. Rebuild with
+`docker compose build backend`, then apply it with `docker compose up -d backend`.
+The first build needs internet access and takes longer; the model still loads into
+memory when the backend first uses it.
+
+Use a new collection when changing embedding
 runtimes; the local settings were migrated to a separate collection ending in `_onnx`.
 The previous collection remains untouched. Payloads include the `:onnx` model identifier
 so searches cannot silently use the earlier runtime's vectors.

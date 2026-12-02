@@ -49,6 +49,12 @@ def test_a_course_counts_once_per_curriculum() -> None:
     assert primary_key == {"curriculum_id", "course_id"}
 
 
+# The bylaw lists zero-credit courses, so the catalog must accept them; negative hours stay out.
+def test_a_course_may_carry_no_credit_hours() -> None:
+    checks = {str(c.sqltext) for c in TABLES["courses"].constraints if hasattr(c, "sqltext")}
+    assert "credits >= 0" in checks
+
+
 def test_a_student_cannot_repeat_a_course_in_the_same_term() -> None:
     unique_sets = [
         {c.name for c in constraint.columns}

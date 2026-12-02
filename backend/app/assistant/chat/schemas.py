@@ -10,6 +10,7 @@ Mode = Literal["academic", "docs"]
 class ChatRequest(BaseModel):
     mode: Mode
     question: str = Field(min_length=1)
+    stream: bool = False
 
 
 class Source(BaseModel):

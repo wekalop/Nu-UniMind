@@ -1,5 +1,6 @@
 """LLM client: sends one prompt to Gemini and returns the text answer."""
 
+from collections.abc import Iterator
 from functools import lru_cache
 
 from google import genai
@@ -30,3 +31,13 @@ def generate(system: str, prompt: str) -> str:
         config=types.GenerateContentConfig(system_instruction=system, temperature=0.2),
     )
     return (response.text or "").strip()
+
+
+def stream(system: str, prompt: str) -> Iterator[str]:
+    for chunk in _client().models.generate_content_stream(
+        model=get_settings().llm_model or DEFAULT_MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(system_instruction=system, temperature=0.2),
+    ):
+        if chunk.text:
+            yield chunk.text

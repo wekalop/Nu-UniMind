@@ -16,12 +16,12 @@ export class ApiError extends Error {
 
 /**
  * Thin fetch wrapper for the UniMind API.
- * Handles JSON, authentication and API errors.
+ * Handles authentication and API errors, returning the response for JSON or streaming.
  */
-export async function apiFetch<T>(
+export async function apiRequest(
   path: string,
   init: RequestInit = {},
-): Promise<T> {
+): Promise<Response> {
   const headers = new Headers(init.headers);
 
   if (!headers.has("Content-Type")) {
@@ -66,5 +66,12 @@ export async function apiFetch<T>(
     );
   }
 
-  return (await response.json()) as T;
+  return response;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  return (await (await apiRequest(path, init)).json()) as T;
 }

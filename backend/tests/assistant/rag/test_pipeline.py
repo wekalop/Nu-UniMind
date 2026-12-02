@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 
 from app.assistant.rag import pipeline
@@ -145,3 +147,83 @@ def test_system_prompt_names_the_assistant_and_its_sources():
     assert "Academic Assistant" in system_prompt("academic")
     assert "bylaw passages" in system_prompt("academic")
     assert "procedure passages" in system_prompt("docs")
+
+
+def test_stream_yields_text_before_generation_finishes_and_finalizes_citations(fake, monkeypatch):
+    fake(PASSAGES)
+    generated = []
+
+    def chunks(system, prompt):
+        for text in ["Probation ", "below 2.0 [", "2]."]:
+            generated.append(text)
+            yield text
+
+    monkeypatch.setattr(pipeline.llm, "stream", chunks)
+    result = pipeline.stream("When am I on probation?", "academic")
+
+    assert next(result) == "Probation "
+    assert generated == ["Probation "]
+    remaining = list(result)
+    assert remaining[:-1] == ["below 2.0 [", "2]."]
+    assert remaining[-1].answer == "Probation below 2.0 [1]."
+    assert [source.page for source in remaining[-1].sources] == [20]
+
+
+@pytest.mark.parametrize("mode", ["academic", "docs"])
+def test_stream_without_passages_does_not_call_llm(fake, monkeypatch, mode):
+    fake([])
+
+    def unexpected(*args):
+        pytest.fail("LLM must not run without passages")
+
+    monkeypatch.setattr(pipeline.llm, "stream", unexpected)
+    result = list(pipeline.stream("Hi", mode))
+    assert len(result) == 1
+    assert result[0].answer == pipeline.NOT_FOUND[mode]
+    assert result[0].sources == []
+
+
+def test_empty_llm_stream_returns_not_found(fake, monkeypatch):
+    fake(PASSAGES)
+    monkeypatch.setattr(pipeline.llm, "stream", lambda *args: iter([]))
+    result = list(pipeline.stream("Hi", "academic"))
+    assert result[0].answer == pipeline.NOT_FOUND["academic"]
+
+
+def test_llm_stream_failure_after_text_is_a_safe_app_error(fake, monkeypatch):
+    fake(PASSAGES)
+
+    def broken(*args):
+        yield "Partial"
+        raise RuntimeError("private provider details")
+
+    monkeypatch.setattr(pipeline.llm, "stream", broken)
+    result = pipeline.stream("Hi", "academic")
+    assert next(result) == "Partial"
+    with pytest.raises(AppError) as error:
+        next(result)
+    assert error.value.code == "llm_unavailable"
+    assert "private provider details" not in error.value.message
+
+
+def test_llm_adapter_streams_provider_chunks_and_skips_empty_chunks(monkeypatch):
+    calls = []
+
+    def generate_content_stream(**kwargs):
+        calls.append(kwargs)
+        return iter(
+            [
+                SimpleNamespace(text="First "),
+                SimpleNamespace(text=None),
+                SimpleNamespace(text="second"),
+            ]
+        )
+
+    client = SimpleNamespace(
+        models=SimpleNamespace(generate_content_stream=generate_content_stream)
+    )
+    monkeypatch.setattr(pipeline.llm, "_client", lambda: client)
+
+    assert list(pipeline.llm.stream("Rules", "Question")) == ["First ", "second"]
+    assert calls[0]["contents"] == "Question"
+    assert calls[0]["config"].system_instruction == "Rules"

@@ -85,11 +85,34 @@ use case, sequence and class diagrams.
 - Protected routes take `Authorization: Bearer <token>` and read the student id with
   `get_current_student_id` from `app/auth/dependencies.py` (KAN-16). Missing, forged and expired
   tokens get 401.
-- `POST /chat` still returns a fixed answer with sources per mode.
+- `POST /chat` calls the RAG pipeline and returns an answer with sources per mode.
+  Add `"stream": true` to the request body for Phase 1 backend streaming.
 - The catalog has one faculty, one major and a few courses. Saving a record echoes it back.
 
 After changing an endpoint, run `python scripts/export_openapi.py` from `backend/`. A test fails if
 the file and the API drift apart.
+
+### Phase 1 streaming
+
+Send an authenticated `POST /chat` with
+`{"mode":"academic","question":"Machine Learning prerequisites","stream":true}`.
+The response is Server-Sent Events (`text/event-stream`):
+
+- `delta`: JSON `{"text":"..."}` containing each text chunk as Gemini produces it.
+- `done`: JSON containing the complete `answer` and `sources` in the existing response shape.
+  Replace the accumulated draft with this answer: the pipeline finalizes citation numbers here.
+- `error`: JSON containing `error.code`, `error.message`, and `error.request_id`.
+  Stop reading and show the failure; the partial draft is incomplete. There is no `done` event.
+
+Flow: verify token → retrieve passages → stream Gemini text → finalize citations → send `done`.
+With no passages, only `done` is sent with the existing not-found answer. Once streaming starts,
+HTTP status is 200, so failures use the `error` event. Authentication and validation still use
+normal HTTP errors. The frontend must read the POST response using `fetch`; `EventSource`
+does not send this JSON body or bearer header. The chat UI reads these events and updates one
+assistant message as text arrives, then replaces it with the final answer and source cards.
+Failed or interrupted streams discard the incomplete draft. Leaving chat or signing out aborts
+the active request; Send stays disabled until the request finishes.
+This increment does not save conversations. It adds no dependencies, timers, queues, or retries.
 
 ## Environments
 

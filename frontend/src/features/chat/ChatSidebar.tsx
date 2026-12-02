@@ -5,11 +5,22 @@ import styles from "./ChatSidebar.module.css";
 type ChatSidebarProps = {
   onSignOut: () => void;
   studentId: string;
+  name: string | null;
+  studentNo: string | null;
 };
+
+// First and last name only, so a long full name fits the sidebar ("Hassan Medhat").
+function shortName(name: string | null): string {
+  const parts = name?.trim().split(/\s+/) ?? [];
+  if (!parts.length || !parts[0]) return "Student";
+  return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1]}` : parts[0];
+}
 
 export default function ChatSidebar({
   onSignOut,
   studentId,
+  name,
+  studentNo,
 }: ChatSidebarProps) {
   return (
     <aside className={styles.sidebar}>
@@ -52,7 +63,10 @@ export default function ChatSidebar({
         <StudentAvatar seed={studentId} size={40} />
 
         <div className={styles.profileDetails}>
-          <strong>Student</strong>
+          <strong className={styles.profileName} title={name ?? undefined}>
+            {shortName(name)}
+          </strong>
+          {studentNo && <span className={styles.profileId}>ID {studentNo}</span>}
 
           <button
             type="button"

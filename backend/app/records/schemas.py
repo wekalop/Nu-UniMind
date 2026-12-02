@@ -21,3 +21,24 @@ class StudentRecordIn(BaseModel):
 
 class StudentRecord(StudentRecordIn):
     source: Literal["self", "sample"]
+
+
+class ProfileIn(BaseModel):
+    """What the student fills in right after registering."""
+
+    model_config = {"str_strip_whitespace": True}
+
+    name: str = Field(min_length=2, max_length=150, examples=["Hassan Medhat"])
+    student_no: str = Field(
+        pattern=r"^\d{4,12}$",
+        examples=["221002446"],
+        description="The university ID number, digits only.",
+    )
+
+
+class Profile(BaseModel):
+    """The signed-in student's profile. Name and ID stay empty until the student adds them."""
+
+    email: str
+    name: str | None = None
+    student_no: str | None = None

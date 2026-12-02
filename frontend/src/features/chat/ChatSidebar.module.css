@@ -98,6 +98,18 @@
   font-size: 14px;
 }
 
+.profileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profileId {
+  color: var(--sky);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+}
+
 .signOut {
   padding: 0;
   border: none;

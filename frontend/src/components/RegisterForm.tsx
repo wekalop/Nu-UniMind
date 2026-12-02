@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { ApiError } from "@/lib/api";
@@ -12,6 +13,7 @@ import {
   verifyCode,
   verifyResetCode,
 } from "@/lib/auth";
+import { saveAccessToken } from "@/lib/session";
 import formStyles from "./LoginForm.module.css";
 import styles from "./RegisterForm.module.css";
 
@@ -76,6 +78,7 @@ function errorMessage(error: unknown): string {
 // `flow="register"` creates an account; `flow="reset"` sets a new password.
 export default function RegisterForm({ flow = "register" }: { flow?: Flow }) {
   const config = FLOWS[flow];
+  const router = useRouter();
   const [step, setStep] = useState<Step>("username");
   const [username, setUsername] = useState("");
   const [flowToken, setFlowToken] = useState("");
@@ -130,8 +133,8 @@ export default function RegisterForm({ flow = "register" }: { flow?: Flow }) {
     });
   }
 
-  // Step 3: save the password. The login token is not kept yet; KAN-8 (token handling)
-  // stores it and opens onboarding.
+  // Step 3: save the password. A new account is signed in straight away and goes on to the
+  // profile step (name and student ID); a reset sends the student back to sign in.
   function handlePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -145,7 +148,12 @@ export default function RegisterForm({ flow = "register" }: { flow?: Flow }) {
       return;
     }
     void run(async () => {
-      await config.savePassword(flowToken, password);
+      const { access_token } = await config.savePassword(flowToken, password);
+      if (flow === "register") {
+        saveAccessToken(access_token);
+        router.replace("/profile");
+        return;
+      }
       setStep("done");
     });
   }
@@ -184,7 +192,9 @@ export default function RegisterForm({ flow = "register" }: { flow?: Flow }) {
 
   return (
     <div className={formStyles.form}>
-      <p className={styles.stepLabel}>Step {stepNumber} of 3</p>
+      <p className={styles.stepLabel}>
+        Step {stepNumber} of {flow === "register" ? 4 : 3}
+      </p>
 
       {step === "username" && (
         <form className={formStyles.form} method="post" onSubmit={handleUsername}>

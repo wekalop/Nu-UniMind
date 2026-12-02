@@ -749,6 +749,11 @@
                     }
                   }
                 }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -969,6 +974,11 @@
             "type": "string",
             "minLength": 1,
             "title": "Question"
+          },
+          "stream": {
+            "type": "boolean",
+            "title": "Stream",
+            "default": false
           }
         },
         "type": "object",

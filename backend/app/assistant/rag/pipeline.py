@@ -5,6 +5,7 @@ Plain Python, no FastAPI imports, callable from tests and other modules.
 
 import logging
 import re
+from collections.abc import Iterator
 from functools import lru_cache
 
 from app.assistant.chat.schemas import ChatResponse, Mode, Source
@@ -100,3 +101,24 @@ def answer(question: str, mode: Mode) -> ChatResponse:
     if not text:
         return ChatResponse(answer=NOT_FOUND[mode], sources=[])
     return _cite(text, passages)
+
+
+def stream(question: str, mode: Mode) -> Iterator[str | ChatResponse]:
+    passages = _search(question, mode)
+    if not passages:
+        yield ChatResponse(answer=NOT_FOUND[mode], sources=[])
+        return
+    parts: list[str] = []
+    try:
+        for text in llm.stream(system_prompt(mode), build_prompt(question, passages)):
+            parts.append(text)
+            yield text
+    except Exception as error:
+        logger.exception("LLM stream failed")
+        raise AppError(
+            "The assistant is unavailable right now. Please try again later.",
+            code="llm_unavailable",
+            status_code=503,
+        ) from error
+    text = "".join(parts).strip()
+    yield _cite(text, passages) if text else ChatResponse(answer=NOT_FOUND[mode], sources=[])

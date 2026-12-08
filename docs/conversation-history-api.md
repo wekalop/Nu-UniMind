@@ -1,7 +1,7 @@
 # Conversation History API
 
 **Owner:** Abdalla · **Reviewers:** Hassan (API contract, auth) and Omar (frontend)
-**Status:** Draft for review - subtasks 1, 2, 3 and 5 of the Conversation History and API Client story.
+**Status:** Draft for review - subtasks 1, 2, 3, 5 and 7 of the Conversation History and API Client story.
 
 ## 1. Purpose and scope
 
@@ -198,6 +198,8 @@ This slice is contract-complete but storage-stubbed, and follows staging's modul
   `getConversation`, reusing `apiFetch` for authentication and errors.
 - `npm run api:check` regenerates the schema in memory and fails when the committed client drifts
   from the contract. CI runs it before lint and typecheck.
+- `frontend/src/features/chat/HistoryList.tsx` renders the sidebar list from `listConversations`,
+  with the mode label and loading, empty and error states.
 
 When the PostgreSQL conversation repository lands, only `service.py` changes: the router, schemas
 and tests stay the same.
@@ -213,6 +215,7 @@ and tests stay the same.
 | Missing/invalid token is rejected | 401 tests |
 | Source cards carry title, page, version and excerpt | source fields + detail test |
 | Typed client matches the contract | generated `api-schema.ts` + `npm run api:check` |
+| Sidebar lists conversations with a mode label | `frontend/src/features/chat/HistoryList.tsx` |
 
 ## 11. Manual check
 

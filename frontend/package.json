@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "api:generate": "openapi-typescript ../docs/openapi.json --output src/lib/api-schema.ts",
+    "api:check": "node scripts/check-api.mjs",
     "mock:login": "node scripts/mock-login.mjs"
   },
   "dependencies": {
@@ -21,6 +23,12 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.3",
+    "openapi-typescript": "7.13.0",
     "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   }
 }

@@ -1,12 +1,9 @@
 import { apiFetch } from "@/lib/api";
+import type { components } from "@/lib/api-schema";
 
-// Types below match docs/openapi.json.
+// Types below are generated from docs/openapi.json. Do not edit them by hand.
 
-export type Profile = {
-  email: string;
-  name: string | null;
-  student_no: string | null;
-};
+export type Profile = components["schemas"]["Profile"];
 
 // GET /me: the signed-in student's profile.
 export async function getProfile(): Promise<Profile> {

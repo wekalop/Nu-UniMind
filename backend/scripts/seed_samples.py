@@ -67,7 +67,9 @@ def resolve_course(session: Session, curriculum: Curriculum, code: str) -> Cours
 
 # Insert one sample student and its enrollments if the student does not exist yet.
 # Matching on student_no keeps the loader safe to re-run.
-def ensure_student(session: Session, curriculum: Curriculum, record: dict[str, Any]) -> tuple[bool, int]:
+def ensure_student(
+    session: Session, curriculum: Curriculum, record: dict[str, Any]
+) -> tuple[bool, int]:
     student_no = str(record["student_no"]).strip()
     existing = session.scalar(select(Student).where(Student.student_no == student_no))
     if existing is not None:

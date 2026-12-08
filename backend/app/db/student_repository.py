@@ -1,4 +1,4 @@
-﻿"""Student record reads for the assistant pipeline.
+"""Student record reads for the assistant pipeline.
 
 This module owns the student-record contract used by the RAG pipeline.
 The stub below unblocks Hassan now; task 8 replaces it with a real DB read.

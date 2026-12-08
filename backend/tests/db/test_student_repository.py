@@ -1,4 +1,4 @@
-﻿from app.db.student_repository import StudentRepository
+from app.db.student_repository import StudentRepository
 
 
 def test_get_student_data_stub_returns_fixed_contract_shape():

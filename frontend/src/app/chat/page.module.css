@@ -37,6 +37,50 @@
   font-size: 13px;
 }
 
+.headerTitle {
+  min-width: 0;
+}
+
+.headerTitle p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.newChat {
+  min-height: var(--touch-target);
+  padding: 8px 16px;
+  border: 1px solid var(--navy);
+  border-radius: var(--radius-sm);
+  background: var(--navy);
+  color: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.newChat:hover:not(:disabled) {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+.newChat:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.newChat:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .conversation {
   display: flex;
   flex-direction: column;
@@ -52,6 +96,23 @@
 .composerArea {
   flex-shrink: 0;
   padding: 12px 0 24px;
+}
+
+.loading {
+  margin: auto;
+  padding: 24px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.historyNotice {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--sky-tint);
+  color: var(--status-progress-fg);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .error {
@@ -79,6 +140,14 @@
 
   .header h1 {
     font-size: 18px;
+  }
+
+  .headerActions {
+    gap: 6px;
+  }
+
+  .newChat {
+    padding: 8px 12px;
   }
 
   .conversation {

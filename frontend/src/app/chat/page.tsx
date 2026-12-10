@@ -15,6 +15,7 @@ import ChatInput from "@/features/chat/ChatInput";
 import type { ChatMessage } from "@/features/chat/types";
 import { streamChat } from "@/lib/chat";
 import { ApiError } from "@/lib/api";
+import { getConversation, type ConversationMode } from "@/lib/history";
 import { getProfile, type Profile } from "@/lib/profile";
 
 import {
@@ -25,6 +26,12 @@ import {
 } from "@/lib/session";
 
 import styles from "./page.module.css";
+
+type ActiveConversation = {
+  id: number;
+  title: string;
+  mode: ConversationMode;
+};
 
 function subscribe(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -41,11 +48,15 @@ export default function ChatPage() {
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isSending, setIsSending] = useState(false);
+  const [isLoadingConversation, setIsLoadingConversation] = useState(false);
+  const [activeConversation, setActiveConversation] =
+    useState<ActiveConversation | null>(null);
   const [error, setError] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
 
   const requestInProgress = useRef(false);
   const activeRequest = useRef<AbortController | null>(null);
+  const historyRequest = useRef<AbortController | null>(null);
 
   const token = useSyncExternalStore(
     subscribe,
@@ -57,7 +68,10 @@ export default function ChatPage() {
     if (!getAccessToken()) {
       router.replace("/");
     }
-    return () => activeRequest.current?.abort();
+    return () => {
+      activeRequest.current?.abort();
+      historyRequest.current?.abort();
+    };
   }, [router, token]);
 
   // Load the student's profile; a student who has not given their name and ID yet is asked first.
@@ -76,8 +90,85 @@ export default function ChatPage() {
 
   function handleSignOut() {
     activeRequest.current?.abort();
+    historyRequest.current?.abort();
     clearAccessToken();
     router.replace("/");
+  }
+
+  function handleNewChat() {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    historyRequest.current?.abort();
+    historyRequest.current = null;
+
+    requestInProgress.current = false;
+    setIsSending(false);
+    setIsLoadingConversation(false);
+    setActiveConversation(null);
+    setMessages([]);
+    setError("");
+  }
+
+  async function handleOpenConversation(conversationId: number) {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    historyRequest.current?.abort();
+
+    requestInProgress.current = false;
+    setIsSending(false);
+    setError("");
+    setIsLoadingConversation(true);
+
+    const controller = new AbortController();
+    historyRequest.current = controller;
+
+    try {
+      const detail = await getConversation(conversationId, controller.signal);
+      if (controller.signal.aborted) return;
+
+      setMessages(
+        detail.messages.map((message) => ({
+          id: `history-${message.id}`,
+          role: message.role,
+          content: message.content,
+          sources: message.sources,
+        })),
+      );
+      setActiveConversation({
+        id: detail.id,
+        title: detail.title,
+        mode: detail.mode,
+      });
+    } catch (error: unknown) {
+      if (controller.signal.aborted) return;
+
+      if (error instanceof ApiError) {
+        if (error.status === 401) {
+          return;
+        }
+
+        if (error.status === 404) {
+          setError(
+            "This conversation could not be found. It may have been deleted.",
+          );
+          return;
+        }
+      }
+
+      if (error instanceof TypeError) {
+        setError(
+          "Unable to connect to UniMind. Please check your internet connection and try again.",
+        );
+        return;
+      }
+
+      setError("Unable to open this conversation. Please try again.");
+    } finally {
+      if (historyRequest.current === controller) {
+        historyRequest.current = null;
+        setIsLoadingConversation(false);
+      }
+    }
   }
 
   async function handleSend(question: string) {
@@ -86,6 +177,7 @@ export default function ChatPage() {
     if (
       !trimmedQuestion ||
       requestInProgress.current ||
+      isLoadingConversation ||
       !getAccessToken()
     ) {
       return;
@@ -101,10 +193,17 @@ export default function ChatPage() {
       content: trimmedQuestion,
     };
 
-    setMessages((previous) => [
-      ...previous,
-      userMessage,
-    ]);
+    if (activeConversation) {
+      historyRequest.current?.abort();
+      historyRequest.current = null;
+      setActiveConversation(null);
+      setMessages([userMessage]);
+    } else {
+      setMessages((previous) => [
+        ...previous,
+        userMessage,
+      ]);
+    }
 
     const controller = new AbortController();
     activeRequest.current = controller;
@@ -113,11 +212,15 @@ export default function ChatPage() {
 
     function updateAssistant(content: string, sources?: ChatMessage["sources"]) {
       const message: ChatMessage = {
-        id: assistantId, role: "assistant", content, sources,
+        id: assistantId,
+        role: "assistant",
+        content,
+        sources,
       };
+
       setMessages((previous) =>
         previous.some((item) => item.id === assistantId)
-          ? previous.map((item) => item.id === assistantId ? message : item)
+          ? previous.map((item) => (item.id === assistantId ? message : item))
           : [...previous, message],
       );
     }
@@ -134,7 +237,9 @@ export default function ChatPage() {
       );
       updateAssistant(response.answer, response.sources);
     } catch (error) {
-      setMessages((previous) => previous.filter((item) => item.id !== assistantId));
+      setMessages((previous) =>
+        previous.filter((item) => item.id !== assistantId),
+      );
       if (controller.signal.aborted) return;
       if (error instanceof ApiError) {
         if (error.status === 401) {
@@ -156,13 +261,13 @@ export default function ChatPage() {
         return;
       }
 
-      setError(
-        "Unable to send your message. Please try again.",
-      );
+      setError("Unable to send your message. Please try again.");
     } finally {
-      activeRequest.current = null;
-      requestInProgress.current = false;
-      setIsSending(false);
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+        requestInProgress.current = false;
+        setIsSending(false);
+      }
     }
   }
 
@@ -171,11 +276,22 @@ export default function ChatPage() {
   }
 
   const studentId = getStudentId(token);
+  const assistantLabel =
+    activeConversation?.mode === "docs"
+      ? "Docs Assistant"
+      : "Academic Assistant";
+  const canStartNewChat =
+    messages.length > 0 ||
+    activeConversation !== null ||
+    isSending ||
+    isLoadingConversation;
 
   return (
     <div className={styles.layout}>
       <ChatSidebar
         onSignOut={handleSignOut}
+        onOpenConversation={handleOpenConversation}
+        activeConversationId={activeConversation?.id ?? null}
         studentId={studentId}
         name={profile?.name ?? null}
         studentNo={profile?.student_no ?? null}
@@ -183,31 +299,60 @@ export default function ChatPage() {
 
       <main className={styles.main}>
         <header className={styles.header}>
-          <div>
+          <div className={styles.headerTitle}>
             <h1>Ask UniMind</h1>
-            <p>Academic Assistant</p>
+            <p>
+              {activeConversation
+                ? `Saved conversation · ${activeConversation.title}`
+                : assistantLabel}
+            </p>
           </div>
 
-          <button
-            type="button"
-            className={styles.mobileSignOut}
-            onClick={handleSignOut}
-          >
-            Sign out
-          </button>
+          <div className={styles.headerActions}>
+            <button
+              type="button"
+              className={styles.newChat}
+              onClick={handleNewChat}
+              disabled={!canStartNewChat}
+            >
+              New chat
+            </button>
+
+            <button
+              type="button"
+              className={styles.mobileSignOut}
+              onClick={handleSignOut}
+            >
+              Sign out
+            </button>
+          </div>
         </header>
 
         <section
           className={styles.conversation}
-          aria-label="Academic conversation"
+          aria-label="Conversation"
         >
-          <MessageList
-            messages={messages}
-            isSending={isSending}
-            studentId={studentId}
-          />
+          {isLoadingConversation ? (
+            <p className={styles.loading} role="status">
+              Loading conversation…
+            </p>
+          ) : (
+            <MessageList
+              messages={messages}
+              isSending={isSending}
+              studentId={studentId}
+              assistantLabel={assistantLabel}
+            />
+          )}
 
           <div className={styles.composerArea}>
+            {activeConversation && (
+              <p className={styles.historyNotice}>
+                You are viewing a saved conversation. Sending a question starts
+                a new chat.
+              </p>
+            )}
+
             {error && (
               <p className={styles.error} role="alert">
                 {error}
@@ -216,7 +361,7 @@ export default function ChatPage() {
 
             <ChatInput
               onSend={handleSend}
-              disabled={isSending}
+              disabled={isSending || isLoadingConversation}
             />
           </div>
         </section>

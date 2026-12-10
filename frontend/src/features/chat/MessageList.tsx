@@ -13,12 +13,14 @@ type MessageListProps = {
   messages: ChatMessage[];
   isSending?: boolean;
   studentId: string;
+  assistantLabel?: string;
 };
 
 export default function MessageList({
   messages,
   isSending = false,
   studentId,
+  assistantLabel = "Academic Assistant",
 }: MessageListProps) {
   const messageListRef = useRef<HTMLDivElement>(null);
 
@@ -75,7 +77,7 @@ export default function MessageList({
             <span className={styles.messageLabel}>
               {message.role === "user"
                 ? "You"
-                : "Academic Assistant"}
+                : assistantLabel}
             </span>
 
             {message.role === "assistant" ? (
@@ -131,7 +133,7 @@ export default function MessageList({
             className={`${styles.messageBubble} ${styles.assistantBubble}`}
           >
             <span className={styles.messageLabel}>
-              Academic Assistant
+              {assistantLabel}
             </span>
 
             <p

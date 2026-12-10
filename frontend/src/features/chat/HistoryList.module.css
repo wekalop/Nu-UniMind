@@ -14,8 +14,29 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  width: 100%;
   padding: 8px;
+  border: none;
   border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover {
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.active,
+.active:hover {
+  background: color-mix(in srgb, var(--blue) 22%, var(--navy));
 }
 
 .title {

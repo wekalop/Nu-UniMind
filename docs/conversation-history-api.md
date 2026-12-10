@@ -1,7 +1,7 @@
 # Conversation History API
 
 **Owner:** Abdalla · **Reviewers:** Hassan (API contract, auth) and Omar (frontend)
-**Status:** Draft for review - subtasks 1, 2, 3, 5 and 7 of the Conversation History and API Client story.
+**Status:** Draft for review - subtasks 1, 2, 3, 5, 7 and 8 of the Conversation History and API Client story.
 
 ## 1. Purpose and scope
 
@@ -199,7 +199,12 @@ This slice is contract-complete but storage-stubbed, and follows staging's modul
 - `npm run api:check` regenerates the schema in memory and fails when the committed client drifts
   from the contract. CI runs it before lint and typecheck.
 - `frontend/src/features/chat/HistoryList.tsx` renders the sidebar list from `listConversations`,
-  with the mode label and loading, empty and error states.
+  with the mode label and loading, empty and error states. Rows are buttons; the open conversation
+  is highlighted.
+- `frontend/src/app/chat/page.tsx` loads the selected conversation with `getConversation`, maps its
+  messages and source cards into the existing message list, and uses the conversation mode for the
+  assistant label. **New chat** clears the screen. Sending a question while a saved conversation is
+  open starts a new chat, because `POST /chat` does not save messages yet.
 
 When the PostgreSQL conversation repository lands, only `service.py` changes: the router, schemas
 and tests stay the same.
@@ -216,6 +221,9 @@ and tests stay the same.
 | Source cards carry title, page, version and excerpt | source fields + detail test |
 | Typed client matches the contract | generated `api-schema.ts` + `npm run api:check` |
 | Sidebar lists conversations with a mode label | `frontend/src/features/chat/HistoryList.tsx` |
+| Reopening a conversation shows its messages and source cards | `getConversation` + `frontend/src/app/chat/page.tsx` |
+| A student can start a new chat | **New chat** button and `handleNewChat` |
+| Selecting a sidebar row opens that conversation | `HistoryList` row buttons + active highlight |
 
 ## 11. Manual check
 
@@ -234,6 +242,18 @@ curl http://localhost:8000/conversations/101 \
 The history service still uses fixed `STU-001` / `STU-002` data, so a real account gets an empty
 list and `/conversations/101` returns 404 until the PostgreSQL repository lands. The tests use mock
 tokens to exercise the populated behavior.
+
+In the web app, after signing in:
+
+1. Select a conversation under **Recent chats**. Its messages and source cards replace the chat,
+   and the row is highlighted.
+2. Select another conversation. The message list and assistant label follow the selected mode.
+3. Choose **New chat** in the header. The conversation clears.
+4. With a saved conversation open, send a question. UniMind starts a new chat instead of appending
+   to the saved one, because `POST /chat` does not save messages yet.
+
+The first two steps need populated history, which still requires the PostgreSQL conversation
+repository or the fixed mock tokens used by tests.
 
 Check the generated client too:
 

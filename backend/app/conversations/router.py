@@ -2,11 +2,17 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.auth.dependencies import get_current_student_id
 from app.conversations import service
-from app.conversations.schemas import ConversationDetail, ConversationList, Mode
+from app.conversations.schemas import (
+    ConversationDetail,
+    ConversationList,
+    ConversationRename,
+    ConversationSummary,
+    Mode,
+)
 from app.core.errors import ErrorResponse
 
 router = APIRouter(
@@ -16,6 +22,7 @@ router = APIRouter(
 )
 
 _invalid_query = {422: {"model": ErrorResponse, "description": "Invalid query parameters"}}
+_invalid_body = {422: {"model": ErrorResponse, "description": "Invalid request body"}}
 _not_found = {404: {"model": ErrorResponse, "description": "Conversation not found"}}
 
 
@@ -37,3 +44,31 @@ def get_conversation(
 ) -> ConversationDetail:
     """Open one of the signed-in student's conversations, with messages and sources."""
     return service.get_conversation(student_id, conversation_id)
+
+
+@router.patch(
+    "/{conversation_id}",
+    response_model=ConversationSummary,
+    responses={**_invalid_body, **_not_found},
+)
+def rename_conversation(
+    conversation_id: int,
+    body: ConversationRename,
+    student_id: Annotated[str, Depends(get_current_student_id)],
+) -> ConversationSummary:
+    """Rename one of the signed-in student's conversations."""
+    return service.rename_conversation(student_id, conversation_id, body.title)
+
+
+@router.delete(
+    "/{conversation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_not_found,
+)
+def delete_conversation(
+    conversation_id: int,
+    student_id: Annotated[str, Depends(get_current_student_id)],
+) -> Response:
+    """Delete one of the signed-in student's conversations."""
+    service.delete_conversation(student_id, conversation_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

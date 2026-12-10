@@ -34,6 +34,18 @@ class ConversationList(BaseModel):
     total: int
 
 
+class ConversationRename(BaseModel):
+    """New title for a conversation. Blank titles are rejected."""
+
+    model_config = {"str_strip_whitespace": True}
+
+    title: str = Field(
+        min_length=1,
+        max_length=200,
+        examples=["Retake policy for failed courses"],
+    )
+
+
 class ConversationDetail(BaseModel):
     id: int
     title: str

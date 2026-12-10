@@ -1,7 +1,7 @@
 # Conversation History API
 
 **Owner:** Abdalla · **Reviewers:** Hassan (API contract, auth) and Omar (frontend)
-**Status:** Draft for review - subtasks 1, 2, 3 and 5 of the Conversation History and API Client story.
+**Status:** Draft for review - subtasks 1, 2, 3, 4 and 5 of the Conversation History and API Client story.
 
 ## 1. Purpose and scope
 
@@ -14,7 +14,7 @@ Phase 1 covers **read-only history**:
 - list the student's conversations, newest first;
 - open one conversation with its messages and sources.
 
-Rename, delete and title generation are subtask 4. The typed client is subtask 5. This document is
+Subtask 4 adds title generation, rename and delete. The typed client is subtask 5. This document is
 the contract those subtasks build on.
 
 ## 2. Authentication and ownership
@@ -111,6 +111,57 @@ Open one conversation that belongs to the signed-in student.
 
 Messages are ordered oldest first, like a chat.
 
+### `PATCH /conversations/{conversation_id}`
+
+Rename one conversation that belongs to the signed-in student.
+
+**Request**
+
+```json
+{
+  "title": "Prerequisites for CSCI 305"
+}
+```
+
+`title` is trimmed, must contain at least one character, and is limited to 200 characters.
+
+**200 response**
+
+The same summary shape as a list row, so the sidebar can replace the row in place:
+
+```json
+{
+  "id": 101,
+  "title": "Prerequisites for CSCI 305",
+  "mode": "academic",
+  "created_at": "2026-11-06T09:15:00Z",
+  "updated_at": "2026-11-06T09:15:30Z",
+  "message_count": 2
+}
+```
+
+Renaming does not change `updated_at`, so the list stays ordered by the last message.
+
+### `DELETE /conversations/{conversation_id}`
+
+Delete one conversation and its messages. **204 No Content** on success.
+
+Deleting a conversation that does not exist, or belongs to another student, returns 404. `GET` and
+`PATCH` use the same rule, so the API never reveals that an id is valid.
+
+### Title generation
+
+A conversation's title is generated from the student's first question when the conversation is
+saved:
+
+- whitespace is collapsed;
+- a question of up to 60 characters is kept as-is;
+- a longer question is cut at a word boundary and ends with `…`;
+- a blank question becomes `New chat`.
+
+`title_from_question` in `service.py` owns this rule. `POST /chat` will call it when saving messages
+lands (Marwa's conversation repository). A manual rename replaces the generated title.
+
 ## 4. Source format
 
 Every assistant message carries the sources it used. The source card needs enough information for
@@ -153,7 +204,7 @@ All failures use the project error format:
 |---|---|
 | 401 | Missing, invalid or expired token. |
 | 404 | Conversation does not exist, or belongs to another student. |
-| 422 | Invalid `mode`, `limit`, `offset` or `conversation_id`. |
+| 422 | Invalid `mode`, `limit`, `offset`, `conversation_id` or `title`. |
 | 500 | Unexpected server error. |
 
 ## 7. Decisions for review
@@ -168,6 +219,10 @@ All failures use the project error format:
 4. **`updated_at` is computed from the last message.** It gives useful “recent chats” ordering
    without adding a column to Marwa's schema.
 5. **Pagination defaults to 50, maximum 100.** Phase 1 lists are small, but the shape is ready.
+6. **`PATCH` returns the list row shape; `DELETE` returns 204.** The sidebar can replace or remove
+   a row without a second request, and a successful delete has no body.
+7. **Title generation is deterministic, not an LLM call.** It is free, predictable and fast, and a
+   student can always rename the result.
 
 ## 8. Dependencies and integration
 
@@ -191,11 +246,14 @@ This slice is contract-complete but storage-stubbed, and follows staging's modul
   the PostgreSQL repository lands.
 - `schemas.py` reuses `Mode` and `Source` from `app.assistant.chat.schemas`, so a source card has the
   same shape in live chat and history.
-- Tests cover ownership, ordering, pagination, mode filtering, empty history, messages and sources.
-- `docs/openapi.json` is regenerated, so the contract test includes both history routes.
+- Tests cover ownership, ordering, pagination, mode filtering, empty history, messages, sources,
+  title generation, rename validation and delete.
+- Rename and delete mutate the fixed dataset, so a change lasts until the process restarts.
+- `docs/openapi.json` is regenerated, so the contract test includes all four history routes.
 - `frontend/src/lib/api-schema.ts` is generated from `docs/openapi.json` with `npm run api:generate`.
-- `frontend/src/lib/history.ts` is the typed history client: `listConversations` and
-  `getConversation`, reusing `apiFetch` for authentication and errors.
+- `frontend/src/lib/history.ts` is the typed history client: `listConversations`, `getConversation`,
+  `renameConversation` and `deleteConversation`, reusing the shared API helpers for authentication
+  and errors.
 - `npm run api:check` regenerates the schema in memory and fails when the committed client drifts
   from the contract. CI runs it before lint and typecheck.
 
@@ -212,6 +270,11 @@ and tests stay the same.
 | Empty history returns an empty list | empty-student test |
 | Missing/invalid token is rejected | 401 tests |
 | Source cards carry title, page, version and excerpt | source fields + detail test |
+| Title comes from the first question | `title_from_question` + unit tests |
+| A student can rename their own conversation | `PATCH`, detail/list assertions |
+| A student can delete their own conversation | `DELETE` 204, 404 after delete |
+| Rename/delete of another student's conversation is not found | ownership tests |
+| Blank or over-long titles are rejected | 422 tests |
 | Typed client matches the contract | generated `api-schema.ts` + `npm run api:check` |
 
 ## 11. Manual check
@@ -226,11 +289,19 @@ curl http://localhost:8000/conversations \
 
 curl http://localhost:8000/conversations/101 \
   -H "Authorization: Bearer $TOKEN"
+
+curl -X PATCH http://localhost:8000/conversations/101 \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Prerequisites for CSCI 305"}'
+
+curl -i -X DELETE http://localhost:8000/conversations/103 \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 The history service still uses fixed `STU-001` / `STU-002` data, so a real account gets an empty
 list and `/conversations/101` returns 404 until the PostgreSQL repository lands. The tests use mock
-tokens to exercise the populated behavior.
+tokens to exercise the populated behavior. Rename and delete last until the API process restarts.
 
 Check the generated client too:
 

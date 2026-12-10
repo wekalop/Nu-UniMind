@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Keep `next dev` upgrade guidance on the security policy.
+    agentUpgrade: "security",
+  },
   // Self-contained server bundle for the production Docker image.
   output: "standalone",
   reactStrictMode: true,

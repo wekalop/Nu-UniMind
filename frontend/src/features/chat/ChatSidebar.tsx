@@ -1,4 +1,5 @@
 import UniMindBrand from "@/components/UniMindBrand";
+import HistoryList from "./HistoryList";
 import StudentAvatar from "./StudentAvatar";
 import styles from "./ChatSidebar.module.css";
 
@@ -54,9 +55,9 @@ export default function ChatSidebar({
         </button>
       </nav>
 
-      <section className={styles.recentChats}>
-        <h2>Recent chats</h2>
-        <p>No recent chats yet.</p>
+      <section className={styles.recentChats} aria-labelledby="recent-chats-heading">
+        <h2 id="recent-chats-heading">Recent chats</h2>
+        <HistoryList />
       </section>
 
       <div className={styles.profile}>

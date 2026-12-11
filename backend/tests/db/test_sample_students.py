@@ -12,6 +12,8 @@ from pathlib import Path
 from sqlalchemy import func, select
 
 from app.db.models import CurriculumCourse, Enrollment, Student
+from scripts.seed import seed as seed_catalog
+from scripts.seed import validate as validate_catalog
 from scripts.seed_samples import (
     DEFAULT_SAMPLES_FILE,
     ensure_student,
@@ -89,6 +91,11 @@ def test_missing_prerequisite_sample_is_intentionally_broken() -> None:
 
 
 def test_sample_students_loader_inserts_once(db) -> None:
+    catalog = _catalog()
+    validate_catalog(catalog)
+    seed_catalog(db, catalog)
+    db.flush()
+
     data = _samples()
     validate_samples(data)
     curriculum = resolve_curriculum(db, data)

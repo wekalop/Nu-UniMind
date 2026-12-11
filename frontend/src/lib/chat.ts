@@ -1,27 +1,12 @@
 import { ApiError, apiFetch, apiRequest } from "@/lib/api";
+import type { components } from "@/lib/api-schema";
 
-// Types below match docs/openapi.json.
+// Types below are generated from docs/openapi.json. Do not edit them by hand.
 
-export type ChatMode = "academic" | "docs";
-
-export type ChatRequest = {
-  mode: ChatMode;
-  question: string;
-  stream?: boolean;
-};
-
-export type Source = {
-  title: string;
-  page: number;
-  version: string;
-  excerpt?: string | null;
-  document_id?: string | null;
-};
-
-export type ChatResponse = {
-  answer: string;
-  sources: Source[];
-};
+export type ChatMode = components["schemas"]["ChatRequest"]["mode"];
+export type ChatRequest = components["schemas"]["ChatRequest"];
+export type Source = components["schemas"]["Source"];
+export type ChatResponse = components["schemas"]["ChatResponse"];
 
 // POST /chat: send a question to the selected assistant.
 export async function sendChat(
@@ -31,6 +16,7 @@ export async function sendChat(
   const body: ChatRequest = {
     mode,
     question,
+    stream: false,
   };
 
   return apiFetch<ChatResponse>("/chat", {

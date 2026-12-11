@@ -1,13 +1,13 @@
 # Conversation History API
 
 **Owner:** Abdalla · **Reviewers:** Hassan (API contract, auth) and Omar (frontend)
-**Status:** Draft for review — subtasks 1, 2 and 3 of the Conversation History and API Client story.
+**Status:** Draft for review - subtasks 1, 2, 3, 5, 7 and 8 of the Conversation History and API Client story.
 
 ## 1. Purpose and scope
 
 A signed-in student can list their own past conversations and open one to read its messages and
-source cards. This document fixes the routes, JSON shapes, source format and rules before the
-frontend client is written.
+source cards. This document fixes the routes, JSON shapes, source format and rules that the
+frontend client builds on.
 
 Phase 1 covers **read-only history**:
 
@@ -25,9 +25,9 @@ the contract those subtasks build on.
   **404 Not Found**, not 403, so the API does not reveal that the conversation exists.
 - Missing, invalid or expired tokens return **401 Unauthorized**.
 
-> Current implementation note: the module keeps a fixed dataset in `service.py` and uses the
-> shared `app.auth.dependencies.get_current_student_id` mock until Marwa's PostgreSQL
-> conversation repository and Hassan's verified JWT land. See section 9.
+> Current implementation note: the module keeps a fixed dataset in `service.py` until Marwa's
+> PostgreSQL conversation repository lands. Authentication already uses Hassan's verified JWT.
+> See section 9.
 
 ## 3. Routes
 
@@ -175,8 +175,9 @@ All failures use the project error format:
 |---|---|---|
 | `conversations` and `messages` tables, with `sources` JSON | Marwa | Replace the fixed data in `service.py`. |
 | `conversations.student_id` index and `ON DELETE CASCADE` on messages | Marwa | Correct ownership queries and clean deletes. |
-| `get_current_student_id` from the verified JWT | Hassan | Replace the shared mock token dependency. |
+| `get_current_student_id` from the verified JWT | Hassan | Done: history uses the real token dependency. |
 | Source shape shared with `/chat` | Hassan | History reuses `app.assistant.chat.schemas.Source`. |
+| Generated OpenAPI types | Abdalla | `frontend/src/lib/api-schema.ts`, checked by `npm run api:check`. |
 | Sidebar and source-card components | Omar | Consume the routes in this document. |
 
 ## 9. Current implementation status
@@ -185,13 +186,25 @@ This slice is contract-complete but storage-stubbed, and follows staging's modul
 
 - `backend/app/conversations/service.py` holds the fixed dataset and the history logic. It is plain
   Python with no FastAPI imports, like `catalog/service.py` and `records/service.py`.
-- `router.py` uses the shared `app.auth.dependencies.get_current_student_id` dependency, so history
-  authenticates exactly like `/chat`, `/catalog` and `/records`. The dependency is still the mock
-  `Bearer mock-<student_id>` token and is replaced by the verified JWT later.
+- `router.py` uses the shared `app.auth.dependencies.get_current_student_id` dependency, which now
+  reads Hassan's verified JWT. The fixed `STU-001` / `STU-002` data is only reachable by tests until
+  the PostgreSQL repository lands.
 - `schemas.py` reuses `Mode` and `Source` from `app.assistant.chat.schemas`, so a source card has the
   same shape in live chat and history.
 - Tests cover ownership, ordering, pagination, mode filtering, empty history, messages and sources.
 - `docs/openapi.json` is regenerated, so the contract test includes both history routes.
+- `frontend/src/lib/api-schema.ts` is generated from `docs/openapi.json` with `npm run api:generate`.
+- `frontend/src/lib/history.ts` is the typed history client: `listConversations` and
+  `getConversation`, reusing `apiFetch` for authentication and errors.
+- `npm run api:check` regenerates the schema in memory and fails when the committed client drifts
+  from the contract. CI runs it before lint and typecheck.
+- `frontend/src/features/chat/HistoryList.tsx` renders the sidebar list from `listConversations`,
+  with the mode label and loading, empty and error states. Rows are buttons; the open conversation
+  is highlighted.
+- `frontend/src/app/chat/page.tsx` loads the selected conversation with `getConversation`, maps its
+  messages and source cards into the existing message list, and uses the conversation mode for the
+  assistant label. **New chat** clears the screen. Sending a question while a saved conversation is
+  open starts a new chat, because `POST /chat` does not save messages yet.
 
 When the PostgreSQL conversation repository lands, only `service.py` changes: the router, schemas
 and tests stay the same.
@@ -206,17 +219,46 @@ and tests stay the same.
 | Empty history returns an empty list | empty-student test |
 | Missing/invalid token is rejected | 401 tests |
 | Source cards carry title, page, version and excerpt | source fields + detail test |
+| Typed client matches the contract | generated `api-schema.ts` + `npm run api:check` |
+| Sidebar lists conversations with a mode label | `frontend/src/features/chat/HistoryList.tsx` |
+| Reopening a conversation shows its messages and source cards | `getConversation` + `frontend/src/app/chat/page.tsx` |
+| A student can start a new chat | **New chat** button and `handleNewChat` |
+| Selecting a sidebar row opens that conversation | `HistoryList` row buttons + active highlight |
 
 ## 11. Manual check
 
+Sign in first and put the returned access token in `TOKEN`:
+
 ```bash
+TOKEN="<access token from POST /auth/login>"
+
 curl http://localhost:8000/conversations \
-  -H "Authorization: Bearer mock-STU-001"
+  -H "Authorization: Bearer $TOKEN"
 
 curl http://localhost:8000/conversations/101 \
-  -H "Authorization: Bearer mock-STU-001"
+  -H "Authorization: Bearer $TOKEN"
+```
 
-# Another student: 404
-curl http://localhost:8000/conversations/101 \
-  -H "Authorization: Bearer mock-STU-002"
+The history service still uses fixed `STU-001` / `STU-002` data, so a real account gets an empty
+list and `/conversations/101` returns 404 until the PostgreSQL repository lands. The tests use mock
+tokens to exercise the populated behavior.
+
+In the web app, after signing in:
+
+1. Select a conversation under **Recent chats**. Its messages and source cards replace the chat,
+   and the row is highlighted.
+2. Select another conversation. The message list and assistant label follow the selected mode.
+3. Choose **New chat** in the header. The conversation clears.
+4. With a saved conversation open, send a question. UniMind starts a new chat instead of appending
+   to the saved one, because `POST /chat` does not save messages yet.
+
+The first two steps need populated history, which still requires the PostgreSQL conversation
+repository or the fixed mock tokens used by tests.
+
+Check the generated client too:
+
+```bash
+cd frontend
+npm run api:check
+npm run typecheck
 ```

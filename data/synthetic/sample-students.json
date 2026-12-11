@@ -185,7 +185,9 @@
           "grade": null,
           "status": "in_progress"
         }
-      ]
+      ],
+      "scenario": "on_track",
+      "scenario_note": "Completed prerequisites in order; currently taking the next expected term."
     },
     {
       "student_no": "SAMPLE-MISSING-PREREQ",
@@ -313,12 +315,6 @@
           "status": "completed"
         },
         {
-          "code": "CSCI 217",
-          "term": "Spring 2026",
-          "grade": "B",
-          "status": "completed"
-        },
-        {
           "code": "ENGL 201",
           "term": "Spring 2026",
           "grade": "B+",
@@ -354,7 +350,9 @@
           "grade": null,
           "status": "in_progress"
         }
-      ]
+      ],
+      "scenario": "missing_prerequisite",
+      "scenario_note": "CSCI 305 (in progress) requires CSCI 217, but CSCI 217 is not in the record."
     },
     {
       "student_no": "SAMPLE-GRADUATING",
@@ -661,7 +659,9 @@
           "grade": null,
           "status": "in_progress"
         }
-      ]
+      ],
+      "scenario": "close_to_graduating",
+      "scenario_note": "All requirements nearly complete; one final in-progress course remains."
     }
   ]
 }

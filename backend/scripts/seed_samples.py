@@ -21,6 +21,7 @@ from app.db.session import get_sessionmaker
 
 # Same demo scope as the catalog seed: BSc AI 2019.
 DEFAULT_SAMPLES_FILE = Path(__file__).resolve().parents[2] / "data/synthetic/sample-students.json"
+ALLOWED_STATUSES = {"completed", "in_progress", "withdrawn"}
 
 
 # A CLI so the same loader can target a different file or just check one.
@@ -34,6 +35,50 @@ def parse_args() -> argparse.Namespace:
 # Read the JSON file. A broken file should fail loudly, not half-load sample data.
 def load_file(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+# Check the file shape before touching the database so bad data fails clearly.
+def validate_samples(data: dict[str, Any]) -> list[dict[str, Any]]:
+    students = data.get("students")
+    if not isinstance(students, list) or not students:
+        raise ValueError("Sample file must contain a non-empty 'students' list.")
+
+    seen_student_nos: set[str] = set()
+    for record in students:
+        student_no = str(record.get("student_no", "")).strip()
+        if not student_no:
+            raise ValueError("Each sample student needs a student_no.")
+        if student_no in seen_student_nos:
+            raise ValueError(f"Duplicate sample student_no {student_no!r}.")
+        seen_student_nos.add(student_no)
+
+        if str(record.get("record_source", "sample")).strip() != "sample":
+            raise ValueError(f"{student_no!r} must be labelled record_source='sample'.")
+
+        seen_pairs: set[tuple[str, str]] = set()
+        for item in record.get("enrollments", []):
+            code = str(item.get("code", "")).strip()
+            term = str(item.get("term", "")).strip()
+            status = str(item.get("status", "")).strip()
+            grade = item.get("grade")
+            if not code or not term:
+                raise ValueError(f"{student_no!r} has an enrollment missing code or term.")
+            pair = (code, term)
+            if pair in seen_pairs:
+                raise ValueError(f"{student_no!r} repeats {code!r} in term {term!r}.")
+            seen_pairs.add(pair)
+            if status not in ALLOWED_STATUSES:
+                raise ValueError(f"{student_no!r} has invalid status {status!r} for {code!r}.")
+            if status in {"completed", "withdrawn"} and grade is None:
+                raise ValueError(
+                    f"{student_no!r} completed/withdrawn course {code!r} needs a grade."
+                )
+            if status == "in_progress" and grade is not None:
+                raise ValueError(
+                    f"{student_no!r} in-progress course {code!r} must not have a grade."
+                )
+
+    return students
 
 
 # Find the curriculum the samples belong to; the catalog must be seeded first.
@@ -66,7 +111,8 @@ def resolve_course(session: Session, curriculum: Curriculum, code: str) -> Cours
 
 
 # Insert one sample student and its enrollments if the student does not exist yet.
-# Matching on student_no keeps the loader safe to re-run.
+# Matching on student_no keeps the loader safe to re-run. Existing students are left
+# untouched (create-only) so the loader never overwrites real or edited records.
 def ensure_student(
     session: Session, curriculum: Curriculum, record: dict[str, Any]
 ) -> tuple[bool, int]:
@@ -105,12 +151,13 @@ def ensure_student(
 # Load the file, then either report it (dry run) or commit the missing rows.
 def seed(path: Path, dry_run: bool) -> dict[str, int]:
     data = load_file(path)
+    students = validate_samples(data)
 
     with get_sessionmaker()() as session:
         curriculum = resolve_curriculum(session, data)
         summary = {"students": 0, "enrollments": 0}
 
-        for record in data.get("students", []):
+        for record in students:
             created, enrollment_count = ensure_student(session, curriculum, record)
             if created:
                 summary["students"] += 1
@@ -129,10 +176,11 @@ def main() -> None:
     args = parse_args()
     logging.disable(logging.INFO)
     summary = seed(args.file, args.dry_run)
-    mode = "validated" if args.dry_run else "seeded"
+    mode = "validated (dry run)" if args.dry_run else "seeded"
+    action = "would be created" if args.dry_run else "created"
     print(f"{mode} sample students from {args.file}")
     for name, count in summary.items():
-        print(f"  {name}: {count} rows created")
+        print(f"  {name}: {count} rows {action}")
 
 
 if __name__ == "__main__":

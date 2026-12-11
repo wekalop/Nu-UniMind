@@ -30,6 +30,25 @@ python -m scripts.ingest
 python -m scripts.retrieval "Machine Learning prerequisites" --program bsc-ai --curriculum-version 2019
 ```
 
+## Additional program documents
+
+`python -m scripts.ingest --all --dry-run` checks all six PDFs. Use
+`python -m scripts.ingest --all` to upload them to the configured Vector DB, or pass source keys
+to ingest only selected PDFs. `python -m scripts.ingest --help` lists the keys. With no
+arguments, ingestion still processes only the AI 2019 bylaw.
+
+The Biomedical Informatics and Computer Science bylaws use `bsc-bi / 2018` and
+`bsc-cs / 2017` respectively. Search them by passing those program and curriculum filters.
+The three specifications use the separate `program_specification` kind so they stay out of
+bylaw searches. Their `22-23` version records the visible publication label, and their
+curriculum and effective date are unset. The Biomedical Informatics and Computer Science
+specifications contain older text underneath the visible page 2 labels. Ingestion strips
+those specific stale lines. The rest of the page, including the CS approval date, is retained.
+
+```powershell
+python -m scripts.retrieval "Program objectives" --kind program_specification --document-id nu-itcs-cs-specification
+```
+
 The local runtime uses FastEmbed/ONNX, without PyTorch or an embedding API key.
 The first use downloads the model. Use a new collection when changing embedding
 runtimes; the local settings were migrated to a separate collection ending in `_onnx`.

@@ -5,7 +5,8 @@ from app.assistant.vector.ingestion import chunk_pages, extract_pages
 from app.assistant.vector.schemas import DocumentMetadata
 from app.assistant.vector.service import VectorStore
 
-SOURCE = Path(__file__).resolve().parents[2] / "data/sources/bylaws/nu-ai-bylaws-2019.pdf"
+SOURCES = Path(__file__).resolve().parents[2] / "data/sources"
+SOURCE = SOURCES / "bylaws/nu-ai-bylaws-2019.pdf"
 
 METADATA = DocumentMetadata(
     document_id="nu-itcs-ai-bylaws",
@@ -24,19 +25,90 @@ METADATA = DocumentMetadata(
     section_start_pattern=r"^COURSE DESCRIPTIONS\s*$",
 )
 
+DOCUMENTS = {
+    "ai-bylaws-2019": METADATA,
+    "bi-bylaws-2018": DocumentMetadata(
+        document_id="nu-itcs-bi-bylaws",
+        title="NU Biomedical Informatics Program Bylaws 2018",
+        kind="bylaw",
+        program="bsc-bi",
+        curriculum_version="2018",
+        version="2018",
+        source_file="nu-bi-bylaws-2018.pdf",
+        section_pattern=METADATA.section_pattern,
+        section_start_pattern=METADATA.section_start_pattern,
+    ),
+    "cs-bylaws-2017": DocumentMetadata(
+        document_id="nu-itcs-cs-bylaws",
+        title="NU Computer Science Program Bylaws 2017",
+        kind="bylaw",
+        program="bsc-cs",
+        curriculum_version="2017",
+        version="2017",
+        source_file="nu-cs-bylaws-2017.pdf",
+        section_pattern=METADATA.section_pattern,
+        section_start_pattern=METADATA.section_start_pattern,
+    ),
+    "ai-spec-22-23": DocumentMetadata(
+        document_id="nu-itcs-ai-specification",
+        title="NU Artificial Intelligence Program Specification 2022-2023",
+        kind="program_specification",
+        program="bsc-ai",
+        version="22-23",
+        source_file="nu-ai-specification-22-23.pdf",
+    ),
+    "bi-spec-22-23": DocumentMetadata(
+        document_id="nu-itcs-bi-specification",
+        title="NU Biomedical Informatics Program Specification 2022-2023",
+        kind="program_specification",
+        program="bsc-bi",
+        version="22-23",
+        source_file="nu-bi-specification-22-23.pdf",
+        header_patterns=[r"^\(2020/2021\)$"],
+    ),
+    "cs-spec-22-23": DocumentMetadata(
+        document_id="nu-itcs-cs-specification",
+        title="NU Computer Science Program Specification 2022-2023",
+        kind="program_specification",
+        program="bsc-cs",
+        version="22-23",
+        source_file="nu-cs-specification-22-23.pdf",
+        header_patterns=[r"^Program: Master of Science$", r"^\(2016/2017\)$"],
+    ),
+}
+
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ingest the AI bylaws into the Vector DB")
+    parser = argparse.ArgumentParser(description="Ingest NU program documents into the Vector DB")
+    parser.add_argument("sources", nargs="*", metavar="SOURCE")
+    parser.add_argument("--all", action="store_true", help="Ingest all registered sources")
     parser.add_argument("--dry-run", action="store_true", help="Check extraction without uploading")
+    parser.epilog = "Available sources: " + ", ".join(DOCUMENTS)
     args = parser.parse_args()
-    pages = extract_pages(SOURCE, METADATA.header_patterns)
-    chunks = chunk_pages(pages, METADATA)
-    print(f"Parsed {SOURCE.name}: {len(pages)} pages, {len(chunks)} chunks.")
-    if not args.dry_run:
-        store = VectorStore.from_settings()
-        try:
-            print(f"Stored {store.ingest(chunks)} chunks in {store.collection}")
-        finally:
+    if args.all and args.sources:
+        parser.error("Choose --all or name individual sources")
+    keys = list(DOCUMENTS) if args.all else list(dict.fromkeys(args.sources or ["ai-bylaws-2019"]))
+    unknown = set(keys) - DOCUMENTS.keys()
+    if unknown:
+        parser.error("Unknown sources: " + ", ".join(sorted(unknown)))
+
+    store = None
+    try:
+        for key in keys:
+            metadata = DOCUMENTS[key]
+            folder = "bylaws" if metadata.kind == "bylaw" else "specifications"
+            path = SOURCES / folder / metadata.source_file
+            pages = extract_pages(path, metadata.header_patterns)
+            chunks = chunk_pages(pages, metadata)
+            print(f"Parsed {path.name}: {len(pages)} pages, {len(chunks)} chunks.")
+            if not args.dry_run:
+                if store is None:
+                    store = VectorStore.from_settings()
+                print(
+                    f"Stored {store.ingest(chunks)} chunks from {path.name} in {store.collection}"
+                )
+    finally:
+        if store is not None:
             store.client.close()
 
 

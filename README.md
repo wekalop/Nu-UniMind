@@ -151,6 +151,12 @@ The same checks run in CI on every pull request to `staging` and `main`.
 - `docker compose logs -f backend` follows API logs; `docker compose exec db psql -U unimind` opens
   a database shell.
 
+
+## Backup and restore
+
+PostgreSQL backup/restore commands (local, staging, production) are documented in
+[`backend/scripts/README.md`](backend/scripts/README.md#backup-and-restore-postgresql).
+
 ## Team
 
 | Person | Area |

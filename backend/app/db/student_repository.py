@@ -6,8 +6,36 @@ The stub below unblocks Hassan now; task 8 replaces it with a real DB read.
 
 from __future__ import annotations
 
+from copy import deepcopy
+from typing import Literal, TypedDict
+
+
+class StudentCourseData(TypedDict):
+    """One course row in the student's record (DB enrollment contract)."""
+
+    code: str
+    title: str
+    term: str
+    grade: str | None
+    status: Literal["completed", "in_progress", "withdrawn"]
+
+
+class StudentData(TypedDict):
+    """Student record contract consumed by the Academic RAG pipeline.
+
+    `curriculum_version` is the version the student follows (not the newest).
+    """
+
+    student_id: str
+    program: str
+    program_code: str
+    curriculum_version: str
+    courses: list[StudentCourseData]
+
+
 # Fixed demo record (BSc AI 2019). Task 8 will read the real student from PostgreSQL.
-_DEMO_STUDENT_DATA = {
+_DEMO_STUDENT_DATA: StudentData = {
+    "student_id": "",
     "program": "BSc Artificial Intelligence",
     "program_code": "bsc-ai",
     "curriculum_version": "2019",
@@ -52,13 +80,16 @@ class StudentRepository:
     """
 
     @staticmethod
-    def getStudentData(student_id: str) -> dict:
+    def getStudentData(student_id: str | int) -> StudentData:
         """Return the student's record (stub).
 
+        Name mirrors the story/pipeline contract (`getStudentData`).
         The shape is the contract for the RAG pipeline:
         - student_id: the requested student
         - program / program_code: the student's program
         - curriculum_version: the version the student follows (not the newest)
         - courses: taken courses with term, grade, and status
         """
-        return {"student_id": str(student_id), **_DEMO_STUDENT_DATA}
+        data = deepcopy(_DEMO_STUDENT_DATA)
+        data["student_id"] = str(student_id)
+        return data

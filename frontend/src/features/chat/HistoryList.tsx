@@ -17,6 +17,11 @@ const MODE_LABELS: Record<ConversationSummary["mode"], string> = {
 
 type LoadState = "loading" | "ready" | "error";
 
+type HistoryListProps = {
+  activeConversationId: number | null;
+  onOpenConversation: (conversationId: number) => void;
+};
+
 function describeError(error: unknown): string {
   if (error instanceof TypeError) {
     return "Unable to connect to UniMind. Check your internet connection and try again.";
@@ -25,7 +30,10 @@ function describeError(error: unknown): string {
   return "Unable to load recent chats. Please try again.";
 }
 
-export default function HistoryList() {
+export default function HistoryList({
+  activeConversationId,
+  onOpenConversation,
+}: HistoryListProps) {
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [state, setState] = useState<LoadState>("loading");
   const [errorMessage, setErrorMessage] = useState("");
@@ -81,16 +89,27 @@ export default function HistoryList() {
 
   return (
     <ul className={styles.list}>
-      {conversations.map((conversation) => (
-        <li key={conversation.id} className={styles.item}>
-          <span className={styles.title} title={conversation.title}>
-            {conversation.title}
-          </span>
-          <span className={styles.mode} data-mode={conversation.mode}>
-            {MODE_LABELS[conversation.mode]}
-          </span>
-        </li>
-      ))}
+      {conversations.map((conversation) => {
+        const isActive = conversation.id === activeConversationId;
+
+        return (
+          <li key={conversation.id}>
+            <button
+              type="button"
+              className={`${styles.item}${isActive ? ` ${styles.active}` : ""}`}
+              onClick={() => onOpenConversation(conversation.id)}
+              aria-current={isActive ? "true" : undefined}
+            >
+              <span className={styles.title} title={conversation.title}>
+                {conversation.title}
+              </span>
+              <span className={styles.mode} data-mode={conversation.mode}>
+                {MODE_LABELS[conversation.mode]}
+              </span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }

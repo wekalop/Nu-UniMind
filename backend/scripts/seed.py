@@ -5,7 +5,7 @@ with its credit hours and prerequisites. Running the script again changes nothin
 to run on a database that is already seeded.
 
     docker compose exec backend python -m scripts.seed
-    cd backend && python -m scripts.seed --file ../data/catalog/nu-ai-2019.json --dry-run
+    cd backend && python -m scripts.seed --dry-run
 
 Scripts reuse `app.core.config` and `app.db.session`; they never read environment variables.
 """
@@ -31,9 +31,6 @@ from app.db.models import (
     Requirement,
 )
 from app.db.session import get_sessionmaker
-
-# Repository root in a source checkout, /data in the backend container (compose mounts ./data).
-DEFAULT_FILE = Path(__file__).resolve().parents[2] / "data/catalog/nu-ai-2019.json"
 
 
 def validate(catalog: dict[str, Any]) -> None:
@@ -163,8 +160,7 @@ def main() -> None:
     parser.add_argument(
         "--file",
         type=Path,
-        default=DEFAULT_FILE,
-        help=f"seed file to load (default: {DEFAULT_FILE})",
+        help="seed file to load (default: extract the AI 2019 bylaw)",
     )
     parser.add_argument(
         "--dry-run",
@@ -177,12 +173,22 @@ def main() -> None:
     # turns its per-statement log on by itself when DEBUG is set, and only a global switch stops it.
     logging.disable(logging.INFO)
 
-    catalog = json.loads(args.file.read_text(encoding="utf-8"))
+    if args.file:
+        catalog = json.loads(args.file.read_text(encoding="utf-8"))
+        source_name = args.file.name
+    else:
+        from scripts.extract_catalog import extract_catalog
+
+        catalog = extract_catalog("ai")
+        source_name = Path(catalog["source"]).name
     validate(catalog)
-    print(f"{args.file.name}: {len(catalog['courses'])} courses, file is valid")
+    print(f"{source_name}: {len(catalog['courses'])} courses, catalog is valid")
 
     if args.dry_run:
         return
+
+    if not catalog["curriculum"].get("effective_from"):
+        parser.error("The curriculum needs a confirmed effective_from date before seeding.")
 
     with get_sessionmaker()() as session:
         created = seed(session, catalog)

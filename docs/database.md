@@ -149,13 +149,10 @@ docker compose exec backend python -m scripts.seed
 docker compose exec backend python -m scripts.seed --file ../data/catalog/<name>.json --dry-run
 ```
 
-The file it reads, `data/catalog/nu-ai-2019.json`, was transcribed from
-`data/sources/bylaws/nu-ai-bylaws-2019.pdf` (course tables on pages 18–23, study plan on pages
-24–27). Farha's catalog extraction produces the same shape, so a new program is a new file and no
-code change. The file's `notes` list what the bylaw leaves open: the Applied AI group states 30
-compulsory credits but lists 27, the study plan and the course tables disagree on two
-prerequisites, and prerequisites marked "or concurrent" are not stored, because the schema models
-a course you must finish first.
+By default, the seed command extracts the AI 2019 catalog from the bylaw PDF. To generate JSON for
+review or to seed another curriculum, use `scripts.extract_catalog` from `backend/`. The output
+lists source pages and cases requiring review. The schema stores mandatory prerequisite links.
+See [the script instructions](../backend/scripts/README.md) for commands and shared-course limits.
 
 ## Differences from the class diagram
 

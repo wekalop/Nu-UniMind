@@ -104,6 +104,9 @@ export default function LoginForm() {
       <p className={styles.createAccount}>
         New to UniMind? <Link href="/register">Create an account</Link>
       </p>
+      <p className={styles.createAccount}>
+        <Link href="/admin/login">Admin sign in</Link>
+      </p>
       <aside className={styles.notice}>
         <svg
           className={styles.noticeIcon}

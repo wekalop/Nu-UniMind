@@ -154,6 +154,38 @@ docker compose exec backend python -m scripts.seed
 docker compose exec backend python -m scripts.seed --file ../data/catalog/<name>.json --dry-run
 ```
 
+The loader refuses a file whose curriculum has no effective date. Each catalog is extracted with
+its own date, taken from the document body; when the body states no year, from the year in the file
+name. `--effective-from` applies to one program at a time, so `all` cannot be used for the six:
+
+| Source | Version | Effective from | Where the date comes from |
+|---|---|---|---|
+| `nu-ai-bylaws-2019.pdf` | `2019` | 2019-09-01 | file name; the body states no year |
+| `nu-bi-bylaws-2018.pdf` | `2018` | 2018-09-01 | file name; the body states no year |
+| `nu-cs-bylaws-2017.pdf` | `2017` | 2017-09-01 | file name; the body states no year |
+| `nu-ai-specification-22-23.pdf` | `2022` | 2022-09-01 | body, page 2: "Program Specification (2022/2023)" |
+| `nu-bi-specification-22-23.pdf` | `2020` | 2020-09-01 | body, page 2: "Program Specification (2020/2021)" |
+| `nu-cs-specification-22-23.pdf` | `2021` | 2021-09-01 | body, page 2: "last date of program specifications approval (2021/2022)" |
+
+```bash
+cd backend
+python -m scripts.extract_catalog ai --effective-from 2019-09-01
+python -m scripts.extract_catalog bi --effective-from 2018-09-01
+python -m scripts.extract_catalog cs --effective-from 2017-09-01
+python -m scripts.extract_catalog ai --specifications --effective-from 2022-09-01
+python -m scripts.extract_catalog bi --specifications --effective-from 2020-09-01
+python -m scripts.extract_catalog cs --specifications --effective-from 2021-09-01
+python -m scripts.seed --file ../data/catalog/<generated file>.json
+```
+
+Two of the `22-23` specification files state an older cycle in their bodies, and the database
+follows the body. The CS file's page-2 title line still says "(2016/2017)" and "Master of Science";
+its approval year is the later, operative date, and a CS curriculum older than the 2017 bylaw would
+contradict the file that carries it. The version string is the intake year, so one string is used by
+`curricula.version`, the onboarding screen and the `curriculum_version` tag on that document's
+chunks in the Vector DB. The extractor writes `22-23` for all three specifications today and needs
+to write `2022`, `2020` and `2021` instead.
+
 The file it reads, `data/catalog/nu-ai-2019.json`, was transcribed from
 `data/sources/bylaws/nu-ai-bylaws-2019.pdf` (course tables on pages 18–23, study plan on pages
 24–27). Farha's catalog extraction produces the same shape, so a new program is a new file and no

@@ -129,6 +129,14 @@ def test_the_database_rejects_a_link_that_crosses_curricula(db: Session) -> None
         db.flush()
 
 
+@pytest.mark.parametrize("effective_from", [None, ""])
+def test_a_catalog_without_an_effective_date_is_rejected(effective_from: Any) -> None:
+    data = catalog(AI, "2019", [course("ENGL 101", 0)])
+    data["curriculum"]["effective_from"] = effective_from
+    with pytest.raises(ValueError, match="effective_from"):
+        validate_catalog(data)
+
+
 @pytest.mark.parametrize("credits", [None, -1, "3"])
 def test_a_missing_or_negative_credit_value_is_rejected(credits: Any) -> None:
     data = catalog(AI, "2019", [course("ENGL 101", 0)])

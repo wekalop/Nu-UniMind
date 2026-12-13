@@ -39,6 +39,11 @@ DEFAULT_FILE = Path(__file__).resolve().parents[2] / "data/catalog/nu-ai-2019.js
 
 def validate(catalog: dict[str, Any]) -> None:
     """Fail before touching the database when the file points at something it does not define."""
+    # A curriculum is identified by its program and version; the date says which intake it applies
+    # to, and two versions of one program are told apart by it, so a file without one cannot load.
+    if not catalog["curriculum"].get("effective_from"):
+        raise ValueError("curriculum.effective_from is required, for example 2019-09-01")
+
     groups = {group["name"] for group in catalog["requirements"]}
     codes = [entry["code"] for entry in catalog["courses"]]
 

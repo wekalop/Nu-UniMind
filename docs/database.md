@@ -16,6 +16,10 @@ erDiagram
     requirements |o--o{ curriculum_courses : "counts toward"
     curriculum_courses ||--o{ course_prerequisites : "needs"
     curriculum_courses ||--o{ course_prerequisites : "is needed by"
+    curricula ||--o{ elective_groups : offers
+    elective_groups ||--o{ elective_group_courses : accepts
+    curriculum_courses ||--o{ elective_group_courses : "eligible as"
+    elective_groups ||--o{ elective_group_prefixes : "accepts prefix"
     curricula |o--o{ students : "followed by"
     students ||--|| student_credentials : "logs in with"
     students ||--o{ enrollments : has
@@ -60,6 +64,25 @@ erDiagram
         int curriculum_id PK, FK
         int course_id PK, FK
         int prerequisite_id PK, FK
+    }
+    elective_groups {
+        int id PK
+        int curriculum_id FK
+        string name
+        int required_credits
+        int required_courses "optional"
+        string track "optional"
+        string subject_area "optional"
+    }
+    elective_group_courses {
+        int elective_group_id PK, FK
+        int course_id PK, FK
+        int curriculum_id FK
+        string role "elective or compulsory"
+    }
+    elective_group_prefixes {
+        int elective_group_id PK, FK
+        string prefix PK
     }
     students {
         int id PK
@@ -118,6 +141,9 @@ erDiagram
 | `courses` | Every course: code and title |
 | `curriculum_courses` | Which courses belong to which curriculum, with their credit hours and optionally which requirement group each counts toward |
 | `course_prerequisites` | Inside one curriculum, "`course_id` needs `prerequisite_id` first" |
+| `elective_groups` | One elective choice of a curriculum: how many credits or courses it needs, plus the track and subject area the bylaw names |
+| `elective_group_courses` | Which courses an elective accepts, as an elective or as a compulsory part of it |
+| `elective_group_prefixes` | A course-code prefix an elective accepts, for example any `NSCI` course |
 | `students` | One row per student, created at registration. The record fields fill in during onboarding. |
 | `student_credentials` | Login email and password hash, kept apart so `getStudentData` never reads a hash |
 | `verification_codes` | The pending 6-digit code for an email during registration or password reset, stored as a hash, with its expiry and wrong tries. Not linked to `students`, because it exists before the account does. |
@@ -138,16 +164,22 @@ erDiagram
 - A requirement group must belong to the same curriculum as the course it is attached to.
 - A course cannot be its own prerequisite, and a prerequisite must be listed in the same
   curriculum: the link's foreign keys make a pair from two curricula impossible to store.
+- An elective accepts only courses from its own curriculum, and a course may be listed by two
+  groups (the CS tracks share electives).
+- `role` is `elective` or `compulsory`, and a prefix is stored upper case.
+- An elective group is not a requirement group. `requirements` holds the credits a bucket needs,
+  `curriculum_courses.requirement_id` holds the bucket a course fills, and an elective group holds
+  which courses may fill a choice. The loader rejects a group that lists no course and no prefix.
 - Deleting a student deletes their login, record and chats. Deleting a chat deletes its messages.
 - A student's chat list is read newest first through the index on `(student_id, created_at)`.
 
 ## Seed data
 
 `backend/scripts/seed.py` loads one curriculum from a JSON file into the catalog tables: faculty,
-program, curriculum, requirement groups, courses and prerequisites. It inserts only what is
-missing, so running it twice changes nothing. Credit hours and prerequisite links are stored
-against the curriculum, so loading a second curriculum never reuses the first one's hours or
-prerequisite links.
+program, curriculum, requirement groups, courses, prerequisites and elective choices. It inserts
+only what is missing, so running it twice changes nothing. Credit hours, prerequisite links and
+elective rules are stored against the curriculum, so loading a second curriculum never reuses the
+first one's hours, links or choices. A file without `elective_choices` is still valid.
 
 ```bash
 docker compose exec backend python -m scripts.seed
@@ -205,6 +237,9 @@ separate credentials table, so they live in `student_credentials`. Other differe
   Credit hours and both ends of a prerequisite link are per curriculum, so they live in
   `curriculum_courses` and `course_prerequisites` (`curriculum_id` included).
 - `requirements` is new. The graduation audit needs the groups, and the catalog does not provide them yet.
+- The diagram has no elective rules. The bylaws state choices the requirement groups cannot express
+  (4 credits from three courses, choose 1, 6 credits plus two compulsory courses, any `NSCI`
+  course), so `elective_groups`, `elective_group_courses` and `elective_group_prefixes` carry them.
 - `students.name`, `curriculum_id` and `record_source` are empty at registration, because the
   student only gives a username and a password. They fill in during onboarding.
 - `student_no` (the university number) is optional. Registration does not ask for it.

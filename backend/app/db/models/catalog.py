@@ -127,3 +127,77 @@ class CoursePrerequisite(Base):
     curriculum_id: Mapped[int] = mapped_column(primary_key=True)
     course_id: Mapped[int] = mapped_column(primary_key=True)
     prerequisite_id: Mapped[int] = mapped_column(primary_key=True)
+
+
+class ElectiveGroup(Base):
+    """One elective choice of a curriculum, for example "4 credits from these three courses".
+
+    An elective group is not a requirement group: it says which courses may fill a choice, not how
+    many credits a whole bucket needs. `required_courses` is empty unless the bylaw counts options
+    in courses instead of credits (BI: choose 1, choose 3). `track` names an alternative (CS:
+    General, Media Informatics, Big Data) and `subject_area` copies the specification's own label.
+    """
+
+    __tablename__ = "elective_groups"
+    __table_args__ = (
+        UniqueConstraint("curriculum_id", "name"),
+        # Lets elective_group_courses prove a link belongs to the group's own curriculum.
+        UniqueConstraint("id", "curriculum_id"),
+        CheckConstraint("required_credits >= 0", name="required_credits_not_negative"),
+        CheckConstraint(
+            "required_courses IS NULL OR required_courses > 0", name="required_courses_positive"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    curriculum_id: Mapped[int] = mapped_column(ForeignKey("curricula.id"))
+    name: Mapped[str] = mapped_column(String(200))
+    required_credits: Mapped[int]
+    required_courses: Mapped[int | None]
+    track: Mapped[str | None] = mapped_column(String(100))
+    subject_area: Mapped[str | None] = mapped_column(String(200))
+
+
+class ElectiveGroupCourse(Base):
+    """A course an elective group accepts, either as a choice or as a compulsory part of it.
+
+    The course must be listed in the same curriculum, and the row disappears with the curriculum
+    course or the group it belongs to, so a dropped catalog leaves nothing behind. One course can be
+    listed by two groups (the CS tracks share electives), so the key is the group and the course.
+    """
+
+    __tablename__ = "elective_group_courses"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["elective_group_id", "curriculum_id"],
+            ["elective_groups.id", "elective_groups.curriculum_id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["course_id", "curriculum_id"],
+            ["curriculum_courses.course_id", "curriculum_courses.curriculum_id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("role IN ('elective', 'compulsory')", name="role_known"),
+    )
+
+    elective_group_id: Mapped[int] = mapped_column(primary_key=True)
+    course_id: Mapped[int] = mapped_column(primary_key=True)
+    curriculum_id: Mapped[int]
+    role: Mapped[str] = mapped_column(String(10))
+
+
+class ElectiveGroupPrefix(Base):
+    """A course-code prefix an elective accepts, for example any NSCI course.
+
+    The rule is open-ended, so it is stored as the prefix the document states instead of being
+    expanded into the courses the catalog happens to list today.
+    """
+
+    __tablename__ = "elective_group_prefixes"
+    __table_args__ = (CheckConstraint("prefix = upper(prefix)", name="prefix_uppercase"),)
+
+    elective_group_id: Mapped[int] = mapped_column(
+        ForeignKey("elective_groups.id", ondelete="CASCADE"), primary_key=True
+    )
+    prefix: Mapped[str] = mapped_column(String(10), primary_key=True)

@@ -12,11 +12,15 @@ import ChatSidebar from "@/features/chat/ChatSidebar";
 import MessageList from "@/features/chat/MessageList";
 import ChatInput from "@/features/chat/ChatInput";
 import AssistantSwitch from "@/features/chat/AssistantSwitch";
+import SourcesPanel from "@/features/chat/SourcesPanel";
 
 import type { ChatMessage } from "@/features/chat/types";
 import { streamChat, type ChatMode } from "@/lib/chat";
 import { ApiError } from "@/lib/api";
-import { getConversation, type ConversationMode } from "@/lib/history";
+import {
+  getConversation,
+  type ConversationMode,
+} from "@/lib/history";
 import { getProfile, type Profile } from "@/lib/profile";
 
 import {
@@ -36,11 +40,17 @@ type ActiveConversation = {
 
 function subscribe(callback: () => void) {
   window.addEventListener("storage", callback);
-  window.addEventListener(SESSION_CHANGE_EVENT, callback);
+  window.addEventListener(
+    SESSION_CHANGE_EVENT,
+    callback,
+  );
 
   return () => {
     window.removeEventListener("storage", callback);
-    window.removeEventListener(SESSION_CHANGE_EVENT, callback);
+    window.removeEventListener(
+      SESSION_CHANGE_EVENT,
+      callback,
+    );
   };
 }
 
@@ -50,15 +60,25 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [mode, setMode] = useState<ChatMode>("academic");
   const [isSending, setIsSending] = useState(false);
-  const [isLoadingConversation, setIsLoadingConversation] = useState(false);
+
+  const [
+    isLoadingConversation,
+    setIsLoadingConversation,
+  ] = useState(false);
+
   const [activeConversation, setActiveConversation] =
     useState<ActiveConversation | null>(null);
+
   const [error, setError] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
 
   const requestInProgress = useRef(false);
-  const activeRequest = useRef<AbortController | null>(null);
-  const historyRequest = useRef<AbortController | null>(null);
+
+  const activeRequest =
+    useRef<AbortController | null>(null);
+
+  const historyRequest =
+    useRef<AbortController | null>(null);
 
   const token = useSyncExternalStore(
     subscribe,
@@ -77,7 +97,6 @@ export default function ChatPage() {
     };
   }, [router, token]);
 
-  // Load the student's profile; a student who has not given their name and ID yet is asked first.
   useEffect(() => {
     if (!token) return;
 
@@ -96,6 +115,7 @@ export default function ChatPage() {
   function handleSignOut() {
     activeRequest.current?.abort();
     historyRequest.current?.abort();
+
     clearAccessToken();
     router.replace("/");
   }
@@ -103,10 +123,12 @@ export default function ChatPage() {
   function handleNewChat() {
     activeRequest.current?.abort();
     activeRequest.current = null;
+
     historyRequest.current?.abort();
     historyRequest.current = null;
 
     requestInProgress.current = false;
+
     setIsSending(false);
     setIsLoadingConversation(false);
     setActiveConversation(null);
@@ -128,12 +150,16 @@ export default function ChatPage() {
     setMode(nextMode);
   }
 
-  async function handleOpenConversation(conversationId: number) {
+  async function handleOpenConversation(
+    conversationId: number,
+  ) {
     activeRequest.current?.abort();
     activeRequest.current = null;
+
     historyRequest.current?.abort();
 
     requestInProgress.current = false;
+
     setIsSending(false);
     setError("");
     setIsLoadingConversation(true);
@@ -142,7 +168,10 @@ export default function ChatPage() {
     historyRequest.current = controller;
 
     try {
-      const detail = await getConversation(conversationId, controller.signal);
+      const detail = await getConversation(
+        conversationId,
+        controller.signal,
+      );
 
       if (controller.signal.aborted) return;
 
@@ -174,6 +203,7 @@ export default function ChatPage() {
           setError(
             "This conversation could not be found. It may have been deleted.",
           );
+
           return;
         }
       }
@@ -182,10 +212,13 @@ export default function ChatPage() {
         setError(
           "Unable to connect to UniMind. Please check your internet connection and try again.",
         );
+
         return;
       }
 
-      setError("Unable to open this conversation. Please try again.");
+      setError(
+        "Unable to open this conversation. Please try again.",
+      );
     } finally {
       if (historyRequest.current === controller) {
         historyRequest.current = null;
@@ -208,6 +241,7 @@ export default function ChatPage() {
     }
 
     requestInProgress.current = true;
+
     setIsSending(true);
     setError("");
 
@@ -228,8 +262,11 @@ export default function ChatPage() {
     }
 
     const controller = new AbortController();
+
     activeRequest.current = controller;
+
     const assistantId = crypto.randomUUID();
+
     let draft = "";
 
     function updateAssistant(
@@ -251,9 +288,13 @@ export default function ChatPage() {
       };
 
       setMessages((previous) =>
-        previous.some((item) => item.id === assistantId)
+        previous.some(
+          (item) => item.id === assistantId,
+        )
           ? previous.map((item) =>
-              item.id === assistantId ? message : item,
+              item.id === assistantId
+                ? message
+                : item,
             )
           : [...previous, message],
       );
@@ -270,7 +311,10 @@ export default function ChatPage() {
         controller.signal,
       );
 
-      updateAssistant(response.answer, response.sources);
+      updateAssistant(
+        response.answer,
+        response.sources,
+      );
     } catch (error) {
       if (
         controller.signal.aborted ||
@@ -280,7 +324,9 @@ export default function ChatPage() {
       }
 
       setMessages((previous) =>
-        previous.filter((item) => item.id !== assistantId),
+        previous.filter(
+          (item) => item.id !== assistantId,
+        ),
       );
 
       if (error instanceof ApiError) {
@@ -292,6 +338,7 @@ export default function ChatPage() {
           setError(
             "The assistant is temporarily unavailable. Please try again later.",
           );
+
           return;
         }
       }
@@ -300,14 +347,18 @@ export default function ChatPage() {
         setError(
           "Unable to connect to UniMind. Please check your internet connection and try again.",
         );
+
         return;
       }
 
-      setError("Unable to send your message. Please try again.");
+      setError(
+        "Unable to send your message. Please try again.",
+      );
     } finally {
       if (activeRequest.current === controller) {
         activeRequest.current = null;
         requestInProgress.current = false;
+
         setIsSending(false);
       }
     }
@@ -335,7 +386,9 @@ export default function ChatPage() {
       <ChatSidebar
         onSignOut={handleSignOut}
         onOpenConversation={handleOpenConversation}
-        activeConversationId={activeConversation?.id ?? null}
+        activeConversationId={
+          activeConversation?.id ?? null
+        }
         studentId={studentId}
         name={profile?.name ?? null}
         studentNo={profile?.student_no ?? null}
@@ -377,47 +430,65 @@ export default function ChatPage() {
           <AssistantSwitch
             mode={mode}
             onChange={handleAssistantChange}
-            disabled={isSending || isLoadingConversation}
+            disabled={
+              isSending || isLoadingConversation
+            }
           />
         </div>
 
-        <section
-          className={styles.conversation}
-          aria-label="Conversation"
-        >
-          {isLoadingConversation ? (
-            <p className={styles.loading} role="status">
-              Loading conversation…
-            </p>
-          ) : (
-            <MessageList
-              messages={messages}
-              isSending={isSending}
-              studentId={studentId}
-              assistantLabel={assistantLabel}
-            />
-          )}
-
-          <div className={styles.composerArea}>
-            {activeConversation && (
-              <p className={styles.historyNotice}>
-                You are viewing a saved conversation. Sending a question starts
-                a new chat.
+        <div className={styles.chatWorkspace}>
+          <section
+            className={styles.conversation}
+            aria-label="Conversation"
+          >
+            {isLoadingConversation ? (
+              <p
+                className={styles.loading}
+                role="status"
+              >
+                Loading conversation…
               </p>
+            ) : (
+              <MessageList
+                messages={messages}
+                isSending={isSending}
+                studentId={studentId}
+                assistantLabel={assistantLabel}
+              />
             )}
 
-            {error && (
-              <p className={styles.error} role="alert">
-                {error}
-              </p>
-            )}
+            <div className={styles.composerArea}>
+              {activeConversation && (
+                <p className={styles.historyNotice}>
+                  You are viewing a saved conversation.
+                  Sending a question starts a new chat.
+                </p>
+              )}
 
-            <ChatInput
-              onSend={handleSend}
-              disabled={isSending || isLoadingConversation}
-            />
-          </div>
-        </section>
+              {error && (
+                <p
+                  className={styles.error}
+                  role="alert"
+                >
+                  {error}
+                </p>
+              )}
+
+              <ChatInput
+                onSend={handleSend}
+                disabled={
+                  isSending || isLoadingConversation
+                }
+              />
+            </div>
+          </section>
+
+          <SourcesPanel
+            messages={messages}
+            isSending={isSending}
+            isLoading={isLoadingConversation}
+          />
+        </div>
       </main>
     </div>
   );

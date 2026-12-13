@@ -11,9 +11,10 @@ import { useRouter } from "next/navigation";
 import ChatSidebar from "@/features/chat/ChatSidebar";
 import MessageList from "@/features/chat/MessageList";
 import ChatInput from "@/features/chat/ChatInput";
+import AssistantSwitch from "@/features/chat/AssistantSwitch";
 
 import type { ChatMessage } from "@/features/chat/types";
-import { streamChat } from "@/lib/chat";
+import { streamChat, type ChatMode } from "@/lib/chat";
 import { ApiError } from "@/lib/api";
 import { getConversation, type ConversationMode } from "@/lib/history";
 import { getProfile, type Profile } from "@/lib/profile";
@@ -47,6 +48,7 @@ export default function ChatPage() {
   const router = useRouter();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [mode, setMode] = useState<ChatMode>("academic");
   const [isSending, setIsSending] = useState(false);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [activeConversation, setActiveConversation] =
@@ -68,6 +70,7 @@ export default function ChatPage() {
     if (!getAccessToken()) {
       router.replace("/");
     }
+
     return () => {
       activeRequest.current?.abort();
       historyRequest.current?.abort();
@@ -77,12 +80,14 @@ export default function ChatPage() {
   // Load the student's profile; a student who has not given their name and ID yet is asked first.
   useEffect(() => {
     if (!token) return;
+
     getProfile()
       .then((loaded) => {
         if (!loaded.name || !loaded.student_no) {
           router.replace("/profile");
           return;
         }
+
         setProfile(loaded);
       })
       .catch(() => {});
@@ -109,6 +114,20 @@ export default function ChatPage() {
     setError("");
   }
 
+  function handleAssistantChange(nextMode: ChatMode) {
+    if (
+      nextMode === mode ||
+      requestInProgress.current ||
+      historyRequest.current !== null ||
+      isLoadingConversation
+    ) {
+      return;
+    }
+
+    handleNewChat();
+    setMode(nextMode);
+  }
+
   async function handleOpenConversation(conversationId: number) {
     activeRequest.current?.abort();
     activeRequest.current = null;
@@ -124,6 +143,7 @@ export default function ChatPage() {
 
     try {
       const detail = await getConversation(conversationId, controller.signal);
+
       if (controller.signal.aborted) return;
 
       setMessages(
@@ -134,11 +154,14 @@ export default function ChatPage() {
           sources: message.sources,
         })),
       );
+
       setActiveConversation({
         id: detail.id,
         title: detail.title,
         mode: detail.mode,
       });
+
+      setMode(detail.mode);
     } catch (error: unknown) {
       if (controller.signal.aborted) return;
 
@@ -177,6 +200,7 @@ export default function ChatPage() {
     if (
       !trimmedQuestion ||
       requestInProgress.current ||
+      historyRequest.current !== null ||
       isLoadingConversation ||
       !getAccessToken()
     ) {
@@ -194,8 +218,6 @@ export default function ChatPage() {
     };
 
     if (activeConversation) {
-      historyRequest.current?.abort();
-      historyRequest.current = null;
       setActiveConversation(null);
       setMessages([userMessage]);
     } else {
@@ -210,7 +232,17 @@ export default function ChatPage() {
     const assistantId = crypto.randomUUID();
     let draft = "";
 
-    function updateAssistant(content: string, sources?: ChatMessage["sources"]) {
+    function updateAssistant(
+      content: string,
+      sources?: ChatMessage["sources"],
+    ) {
+      if (
+        controller.signal.aborted ||
+        activeRequest.current !== controller
+      ) {
+        return;
+      }
+
       const message: ChatMessage = {
         id: assistantId,
         role: "assistant",
@@ -220,14 +252,16 @@ export default function ChatPage() {
 
       setMessages((previous) =>
         previous.some((item) => item.id === assistantId)
-          ? previous.map((item) => (item.id === assistantId ? message : item))
+          ? previous.map((item) =>
+              item.id === assistantId ? message : item,
+            )
           : [...previous, message],
       );
     }
 
     try {
       const response = await streamChat(
-        "academic",
+        mode,
         trimmedQuestion,
         (text) => {
           draft += text;
@@ -235,12 +269,20 @@ export default function ChatPage() {
         },
         controller.signal,
       );
+
       updateAssistant(response.answer, response.sources);
     } catch (error) {
+      if (
+        controller.signal.aborted ||
+        activeRequest.current !== controller
+      ) {
+        return;
+      }
+
       setMessages((previous) =>
         previous.filter((item) => item.id !== assistantId),
       );
-      if (controller.signal.aborted) return;
+
       if (error instanceof ApiError) {
         if (error.status === 401) {
           return;
@@ -276,10 +318,12 @@ export default function ChatPage() {
   }
 
   const studentId = getStudentId(token);
+
   const assistantLabel =
-    activeConversation?.mode === "docs"
+    mode === "docs"
       ? "Docs Assistant"
       : "Academic Assistant";
+
   const canStartNewChat =
     messages.length > 0 ||
     activeConversation !== null ||
@@ -301,6 +345,7 @@ export default function ChatPage() {
         <header className={styles.header}>
           <div className={styles.headerTitle}>
             <h1>Ask UniMind</h1>
+
             <p>
               {activeConversation
                 ? `Saved conversation · ${activeConversation.title}`
@@ -327,6 +372,14 @@ export default function ChatPage() {
             </button>
           </div>
         </header>
+
+        <div className={styles.assistantBar}>
+          <AssistantSwitch
+            mode={mode}
+            onChange={handleAssistantChange}
+            disabled={isSending || isLoadingConversation}
+          />
+        </div>
 
         <section
           className={styles.conversation}

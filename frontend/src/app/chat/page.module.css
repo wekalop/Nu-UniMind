@@ -19,6 +19,7 @@
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
+  gap: 16px;
   padding: 20px 32px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
@@ -81,6 +82,16 @@
   cursor: default;
 }
 
+.assistantBar {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-width: 0;
+  padding: 12px 32px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
 .conversation {
   display: flex;
   flex-direction: column;
@@ -135,6 +146,8 @@
   }
 
   .header {
+    flex-wrap: wrap;
+    gap: 12px;
     padding: 16px;
   }
 
@@ -142,12 +155,23 @@
     font-size: 18px;
   }
 
+  .headerTitle {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
   .headerActions {
+    flex-wrap: wrap;
     gap: 6px;
+    max-width: 100%;
   }
 
   .newChat {
     padding: 8px 12px;
+  }
+
+  .assistantBar {
+    padding: 8px 16px;
   }
 
   .conversation {

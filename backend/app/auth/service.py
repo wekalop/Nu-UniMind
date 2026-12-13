@@ -94,40 +94,6 @@ def read_access_token(token: str) -> str | None:
     return claims["sub"]
 
 
-# Sign the admin in with the username and password from the settings. Both are compared in
-# constant time, and a wrong one gives the same error as a wrong student login.
-def admin_login(username: str, password: str) -> LoginResponse:
-    settings = get_settings()
-    expected = settings.admin_password.get_secret_value()
-    username_ok = hmac.compare_digest(username.encode(), settings.admin_username.encode())
-    password_ok = hmac.compare_digest(password.encode(), expected.encode())
-    if not expected or not (username_ok and password_ok):
-        raise AppError("Wrong username or password", code="invalid_credentials", status_code=401)
-    claims = {
-        "sub": "admin",
-        "purpose": "admin",
-        "exp": _now() + timedelta(minutes=settings.jwt_expire_minutes),
-    }
-    return LoginResponse(
-        access_token=jwt.encode(
-            claims, settings.jwt_secret.get_secret_value(), settings.jwt_algorithm
-        )
-    )
-
-
-# Tell an admin token from anything else. Student routes refuse it, because
-# read_access_token only accepts tokens whose purpose is "access".
-def is_admin_token(token: str) -> bool:
-    settings = get_settings()
-    try:
-        claims = jwt.decode(
-            token, settings.jwt_secret.get_secret_value(), algorithms=[settings.jwt_algorithm]
-        )
-    except jwt.InvalidTokenError:
-        return False
-    return claims.get("purpose") == "admin"
-
-
 # The current time, always timezone-aware, so it compares with the database values.
 def _now() -> datetime:
     return datetime.now(UTC)

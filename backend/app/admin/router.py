@@ -11,10 +11,9 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.admin import service
+from app.admin.dependencies import require_admin
 from app.admin.schemas import AdminLoginRequest, AdminStudent, NewStudent
-from app.auth.dependencies import require_admin
 from app.auth.schemas import LoginResponse
-from app.auth.service import admin_login
 from app.core.errors import ErrorResponse
 from app.db.session import get_db
 
@@ -36,7 +35,7 @@ _admin_only = {
     responses={401: {"model": ErrorResponse, "description": "Wrong username or password"}},
 )
 def login(body: AdminLoginRequest) -> LoginResponse:
-    return admin_login(body.username, body.password)
+    return service.login(body.username, body.password)
 
 
 # GET /admin/students: every student account.

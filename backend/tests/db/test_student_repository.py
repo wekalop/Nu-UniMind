@@ -62,7 +62,11 @@ def _ensure_curriculum(db, *, version: str, effective_from: date) -> Curriculum:
 def _ensure_course(db, *, code: str, title: str, credits: int = 3) -> Course:
     course = db.scalar(select(Course).where(Course.code == code))
     if course is None:
-        course = Course(code=code, title=title, credits=credits)
+        course = Course(code=code, title=title)
+        # Credit hours move from the course to the curriculum. Until that lands, the column is
+        # required on the course, so it is set only when the model still has it.
+        if hasattr(Course, "credits"):
+            course.credits = credits
         db.add(course)
         db.flush()
     return course

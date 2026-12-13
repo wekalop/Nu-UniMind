@@ -1,8 +1,9 @@
 """Load one curriculum's catalog into PostgreSQL from a seed file.
 
 A seed file describes one curriculum: its faculty, program, requirement groups, and every course
-with its credit hours and prerequisites. Running the script again changes nothing, so it is safe
-to run on a database that is already seeded.
+with its credit hours and prerequisites. Credit hours and prerequisite links are stored against
+the curriculum, so two curricula can give the same course different hours. Running the script
+again changes nothing, so it is safe to run on a database that is already seeded.
 
     docker compose exec backend python -m scripts.seed
     cd backend && python -m scripts.seed --file ../data/catalog/nu-ai-2019.json --dry-run
@@ -49,6 +50,9 @@ def validate(catalog: dict[str, Any]) -> None:
     for entry in catalog["courses"]:
         if entry["requirement"] not in groups:
             raise ValueError(f"{entry['code']}: unknown requirement {entry['requirement']!r}")
+        credits = entry.get("credits")
+        if not isinstance(credits, int) or isinstance(credits, bool) or credits < 0:
+            raise ValueError(f"{entry['code']}: credits must be a whole number, 0 or more")
         for code in entry.get("prerequisites", []):
             if code not in known:
                 raise ValueError(f"{entry['code']}: unknown prerequisite {code!r}")
@@ -117,29 +121,26 @@ def seed(session: Session, catalog: dict[str, Any]) -> int:
     # Courses first, so every prerequisite exists before the second pass links them.
     courses: dict[str, Course] = {}
     for entry in catalog["courses"]:
-        course, made = get_or_create(
-            session,
-            Course,
-            {"title": entry["title"], "credits": entry["credits"]},
-            code=entry["code"],
-        )
+        course, made = get_or_create(session, Course, {"title": entry["title"]}, code=entry["code"])
         courses[entry["code"]] = course
         created += made
 
         _, made = get_or_create(
             session,
             CurriculumCourse,
-            {"requirement_id": groups[entry["requirement"]].id},
+            {"requirement_id": groups[entry["requirement"]].id, "credits": entry["credits"]},
             curriculum_id=curriculum.id,
             course_id=course.id,
         )
         created += made
 
+    # A link carries the curriculum too, so it can never point outside the file being loaded.
     for entry in catalog["courses"]:
         for code in entry.get("prerequisites", []):
             _, made = get_or_create(
                 session,
                 CoursePrerequisite,
+                curriculum_id=curriculum.id,
                 course_id=courses[entry["code"]].id,
                 prerequisite_id=courses[code].id,
             )

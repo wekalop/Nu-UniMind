@@ -65,20 +65,22 @@ class Requirement(Base):
 
 
 class Course(Base):
+    """A course code and title. Credit hours belong to the curriculum that lists the course."""
+
     __tablename__ = "courses"
-    # A bylaw may list a course worth no credit hours, so the catalog holds it too.
-    __table_args__ = (CheckConstraint("credits >= 0", name="credits_not_negative"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(30), unique=True)
     title: Mapped[str] = mapped_column(String(200))
-    credits: Mapped[int]
 
 
 class CurriculumCourse(Base):
-    """A course that belongs to a curriculum, optionally counted in one requirement group.
+    """A course listed in one curriculum: its credit hours and optionally its requirement group.
 
     One row per (curriculum, course), so a course counts toward at most one group.
+    Credit hours live here because the same course can be worth a different number of hours in
+    each curriculum (ENGL 101 is 0 hours in AI 2019 and 3 in CS 2017). A bylaw may list a course
+    worth no credit hours, so zero is allowed and negative hours stay out.
     `requirement_id` is empty when the catalog does not say which group the course is in.
     """
 
@@ -88,18 +90,40 @@ class CurriculumCourse(Base):
             ["requirement_id", "curriculum_id"],
             ["requirements.id", "requirements.curriculum_id"],
         ),
+        # Lets course_prerequisites prove a prerequisite belongs to the same curriculum.
+        UniqueConstraint("course_id", "curriculum_id"),
+        CheckConstraint("credits >= 0", name="credits_not_negative"),
     )
 
     curriculum_id: Mapped[int] = mapped_column(ForeignKey("curricula.id"), primary_key=True)
     course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), primary_key=True)
     requirement_id: Mapped[int | None]
+    credits: Mapped[int]
 
 
 class CoursePrerequisite(Base):
-    """`course_id` needs `prerequisite_id` first."""
+    """Inside one curriculum, `course_id` needs `prerequisite_id` first.
+
+    The curriculum is part of the key because the same course can need a different prerequisite
+    in each curriculum, and a link may never cross curricula. A row disappears with the curriculum
+    course it points from, so dropping a course drops its links.
+    """
 
     __tablename__ = "course_prerequisites"
-    __table_args__ = (CheckConstraint("course_id <> prerequisite_id", name="not_its_own"),)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["course_id", "curriculum_id"],
+            ["curriculum_courses.course_id", "curriculum_courses.curriculum_id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["prerequisite_id", "curriculum_id"],
+            ["curriculum_courses.course_id", "curriculum_courses.curriculum_id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("course_id <> prerequisite_id", name="not_its_own"),
+    )
 
-    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), primary_key=True)
-    prerequisite_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), primary_key=True)
+    curriculum_id: Mapped[int] = mapped_column(primary_key=True)
+    course_id: Mapped[int] = mapped_column(primary_key=True)
+    prerequisite_id: Mapped[int] = mapped_column(primary_key=True)

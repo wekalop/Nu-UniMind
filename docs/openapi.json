@@ -507,7 +507,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string",
+              "type": "integer",
               "title": "Faculty Id"
             }
           }
@@ -578,7 +578,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string",
+              "type": "integer",
               "title": "Program Id"
             }
           },
@@ -780,8 +780,18 @@
               }
             }
           },
+          "404": {
+            "description": "Program or curriculum version not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request body",
+            "description": "Invalid body, a course outside the curriculum or listed twice",
             "content": {
               "application/json": {
                 "schema": {
@@ -1237,6 +1247,25 @@
           "credits": {
             "type": "integer",
             "title": "Credits"
+          },
+          "requirement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requirement"
+          },
+          "prerequisites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Prerequisites",
+            "default": []
           }
         },
         "type": "object",
@@ -1245,7 +1274,8 @@
           "title",
           "credits"
         ],
-        "title": "Course"
+        "title": "Course",
+        "description": "A course of one curriculum, with the requirement group it counts toward."
       },
       "ErrorDetail": {
         "properties": {
@@ -1294,7 +1324,7 @@
       "Faculty": {
         "properties": {
           "id": {
-            "type": "string",
+            "type": "integer",
             "title": "Id"
           },
           "name": {
@@ -1492,12 +1522,16 @@
       "Program": {
         "properties": {
           "id": {
-            "type": "string",
+            "type": "integer",
             "title": "Id"
           },
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "total_credits": {
+            "type": "integer",
+            "title": "Total Credits"
           },
           "curriculum_versions": {
             "items": {
@@ -1511,9 +1545,11 @@
         "required": [
           "id",
           "name",
+          "total_credits",
           "curriculum_versions"
         ],
-        "title": "Program"
+        "title": "Program",
+        "description": "A major and the curriculum versions a student can follow."
       },
       "ReadyResponse": {
         "properties": {
@@ -1537,10 +1573,15 @@
         "properties": {
           "code": {
             "type": "string",
-            "title": "Code"
+            "maxLength": 30,
+            "title": "Code",
+            "examples": [
+              "CSAI 201"
+            ]
           },
           "term": {
             "type": "string",
+            "pattern": "^(Fall|Spring|Summer) \\d{4}$",
             "title": "Term",
             "examples": [
               "Fall 2025"
@@ -1549,16 +1590,30 @@
           "status": {
             "type": "string",
             "enum": [
-              "passed",
-              "failed",
-              "in_progress"
+              "completed",
+              "in_progress",
+              "withdrawn"
             ],
             "title": "Status"
           },
           "grade": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "A",
+                  "A-",
+                  "B+",
+                  "B",
+                  "B-",
+                  "C+",
+                  "C",
+                  "C-",
+                  "D+",
+                  "D",
+                  "F",
+                  "P"
+                ]
               },
               {
                 "type": "null"
@@ -1576,7 +1631,8 @@
           "term",
           "status"
         ],
-        "title": "RecordCourse"
+        "title": "RecordCourse",
+        "description": "One course the student took or is taking. A completed course needs its grade."
       },
       "RequestCodeRequest": {
         "properties": {
@@ -1717,23 +1773,20 @@
       "StudentRecord": {
         "properties": {
           "faculty_id": {
-            "type": "string",
+            "type": "integer",
             "title": "Faculty Id"
           },
           "program_id": {
-            "type": "string",
+            "type": "integer",
             "title": "Program Id"
           },
           "curriculum_version": {
             "type": "string",
-            "title": "Curriculum Version"
-          },
-          "courses": {
-            "items": {
-              "$ref": "#/components/schemas/RecordCourse"
-            },
-            "type": "array",
-            "title": "Courses"
+            "maxLength": 20,
+            "title": "Curriculum Version",
+            "examples": [
+              "2019"
+            ]
           },
           "source": {
             "type": "string",
@@ -1741,38 +1794,15 @@
               "self",
               "sample"
             ],
-            "title": "Source"
-          }
-        },
-        "type": "object",
-        "required": [
-          "faculty_id",
-          "program_id",
-          "curriculum_version",
-          "courses",
-          "source"
-        ],
-        "title": "StudentRecord"
-      },
-      "StudentRecordIn": {
-        "properties": {
-          "faculty_id": {
-            "type": "string",
-            "title": "Faculty Id"
-          },
-          "program_id": {
-            "type": "string",
-            "title": "Program Id"
-          },
-          "curriculum_version": {
-            "type": "string",
-            "title": "Curriculum Version"
+            "title": "Source",
+            "default": "self"
           },
           "courses": {
             "items": {
               "$ref": "#/components/schemas/RecordCourse"
             },
             "type": "array",
+            "maxItems": 200,
             "title": "Courses"
           }
         },
@@ -1783,7 +1813,54 @@
           "curriculum_version",
           "courses"
         ],
-        "title": "StudentRecordIn"
+        "title": "StudentRecord",
+        "description": "The record as saved."
+      },
+      "StudentRecordIn": {
+        "properties": {
+          "faculty_id": {
+            "type": "integer",
+            "title": "Faculty Id"
+          },
+          "program_id": {
+            "type": "integer",
+            "title": "Program Id"
+          },
+          "curriculum_version": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Curriculum Version",
+            "examples": [
+              "2019"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "self",
+              "sample"
+            ],
+            "title": "Source",
+            "default": "self"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCourse"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Courses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "faculty_id",
+          "program_id",
+          "curriculum_version",
+          "courses"
+        ],
+        "title": "StudentRecordIn",
+        "description": "The record from onboarding. `sample` marks a sample record instead of the student's own."
       },
       "ValidationError": {
         "properties": {

@@ -15,6 +15,7 @@ import ChatInput from "@/features/chat/ChatInput";
 import AssistantSwitch from "@/features/chat/AssistantSwitch";
 import SourcesPanel from "@/features/chat/SourcesPanel";
 import MobileNavigation from "@/features/chat/MobileNavigation";
+import StudentRecordIndicator from "@/features/chat/StudentRecordIndicator";
 
 import type { ChatMessage } from "@/features/chat/types";
 import { streamChat, type ChatMode } from "@/lib/chat";
@@ -73,6 +74,7 @@ export default function ChatPage() {
 
   const [error, setError] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileError, setProfileError] = useState(false);
 
   const requestInProgress = useRef(false);
 
@@ -102,16 +104,29 @@ export default function ChatPage() {
   useEffect(() => {
     if (!token) return;
 
+    let cancelled = false;
+
     getProfile()
       .then((loaded) => {
+        if (cancelled) return;
+
         if (!loaded.name || !loaded.student_no) {
           router.replace("/profile");
           return;
         }
 
         setProfile(loaded);
+        setProfileError(false);
       })
-      .catch(() => { });
+      .catch(() => {
+        if (!cancelled) {
+          setProfileError(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [router, token]);
 
   function handleSignOut() {
@@ -229,6 +244,20 @@ export default function ChatPage() {
     }
   }
 
+  function handleSuggestionAction(target: string) {
+    if (
+      requestInProgress.current ||
+      historyRequest.current !== null ||
+      isLoadingConversation ||
+      !getAccessToken()
+    ) {
+      return;
+    }
+
+    if (target === "/profile" || target === "/onboarding") {
+      router.push(target);
+    }
+  }
   async function handleSend(question: string) {
     const trimmedQuestion = question.trim();
 
@@ -274,6 +303,8 @@ export default function ChatPage() {
     function updateAssistant(
       content: string,
       sources?: ChatMessage["sources"],
+      structured?: ChatMessage["structured"],
+      suggestions?: ChatMessage["suggestions"],
     ) {
       if (
         controller.signal.aborted ||
@@ -287,6 +318,8 @@ export default function ChatPage() {
         role: "assistant",
         content,
         sources,
+        structured,
+        suggestions,
       };
 
       setMessages((previous) =>
@@ -316,6 +349,8 @@ export default function ChatPage() {
       updateAssistant(
         response.answer,
         response.sources,
+        response.structured,
+        response.suggestions,
       );
     } catch (error) {
       if (
@@ -408,6 +443,13 @@ export default function ChatPage() {
                 ? `Saved conversation · ${activeConversation.title}`
                 : assistantLabel}
             </p>
+
+            {mode === "academic" && (
+              <StudentRecordIndicator
+                profile={profile}
+                hasError={profileError}
+              />
+            )}
           </div>
 
           <div className={styles.headerActions}>
@@ -465,6 +507,8 @@ export default function ChatPage() {
                 isSending={isSending}
                 studentId={studentId}
                 assistantLabel={assistantLabel}
+                onQuestion={handleSend}
+                onAction={handleSuggestionAction}
               />
             )}
 

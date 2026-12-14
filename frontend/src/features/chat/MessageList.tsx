@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 import type { ChatMessage } from "./types";
 import AnswerText from "./AnswerText";
+import StructuredAnswerCard from "./StructuredAnswerCard";
 import AssistantAvatar from "./AssistantAvatar";
 import StudentAvatar from "./StudentAvatar";
 import SourceCard from "./SourceCard";
@@ -80,17 +81,28 @@ export default function MessageList({
                 : assistantLabel}
             </span>
 
+
             {message.role === "assistant" ? (
-              <AnswerText
-                text={message.content}
-                sourceIdPrefix={`source-${message.id}`}
-                sourceCount={message.sources?.length ?? 0}
-              />
+              message.structured ? (
+                <StructuredAnswerCard
+                  structured={message.structured}
+                  content={message.content}
+                  sourceIdPrefix={`source-${message.id}`}
+                  sourceCount={message.sources?.length ?? 0}
+                />
+              ) : (
+                <AnswerText
+                  text={message.content}
+                  sourceIdPrefix={`source-${message.id}`}
+                  sourceCount={message.sources?.length ?? 0}
+                />
+              )
             ) : (
               <p className={styles.messageContent}>
                 {message.content}
               </p>
             )}
+
 
             {message.role === "assistant" &&
               message.sources &&

@@ -288,6 +288,7 @@ export default function ChatPage() {
     function updateAssistant(
       content: string,
       sources?: ChatMessage["sources"],
+      structured?: ChatMessage["structured"],
     ) {
       if (
         controller.signal.aborted ||
@@ -301,6 +302,7 @@ export default function ChatPage() {
         role: "assistant",
         content,
         sources,
+        structured,
       };
 
       setMessages((previous) =>
@@ -330,6 +332,7 @@ export default function ChatPage() {
       updateAssistant(
         response.answer,
         response.sources,
+        response.structured,
       );
     } catch (error) {
       if (

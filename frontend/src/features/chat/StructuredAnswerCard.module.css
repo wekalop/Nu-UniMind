@@ -1,0 +1,194 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  width: 100%;
+}
+
+.verdict {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.yes {
+  background: var(--status-complete-bg);
+  color: var(--status-complete-fg);
+}
+
+.no {
+  background: var(--status-unresolved-bg);
+  color: var(--status-unresolved-fg);
+}
+
+.conditional {
+  background: var(--gold-tint);
+  color: var(--status-unresolved-fg);
+}
+
+.not_found {
+  background: var(--status-remaining-bg);
+  color: var(--status-remaining-fg);
+}
+
+.answer {
+  width: 100%;
+  min-width: 0;
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.requirements {
+  width: 100%;
+  min-width: 0;
+}
+
+.heading {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checkItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.checkIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.met {
+  background: var(--status-complete-bg);
+  color: var(--status-complete-fg);
+}
+
+.pending {
+  background: var(--gold-tint);
+  color: var(--status-unresolved-fg);
+}
+
+.missing {
+  background: var(--status-unresolved-bg);
+  color: var(--status-unresolved-fg);
+}
+
+.checkBody {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.checkLabel {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.nextStep {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--sky);
+  border-radius: var(--radius-sm);
+  background: var(--sky-tint);
+}
+
+.nextStepIcon {
+  flex-shrink: 0;
+  color: var(--blue);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.nextStepBody {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nextStepHeading {
+  margin: 0 0 4px;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.assumptions {
+  width: 100%;
+  min-width: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.assumptionsLabel {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.assumptions>div {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 800px) {
+  .card {
+    gap: 12px;
+  }
+
+  .checklist {
+    gap: 10px;
+  }
+
+  .checkItem {
+    gap: 8px;
+  }
+
+  .checkIcon {
+    width: 22px;
+    height: 22px;
+    font-size: 13px;
+  }
+
+  .nextStep {
+    padding: 10px;
+    gap: 8px;
+  }
+}

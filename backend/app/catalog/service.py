@@ -60,7 +60,7 @@ def get_curriculum(db: Session, program_id: int, version: str) -> models.Curricu
 def list_courses(db: Session, program_id: int, version: str) -> list[Course]:
     curriculum = get_curriculum(db, program_id, version)
     rows = db.execute(
-        select(models.Course, models.Requirement.name)
+        select(models.Course, models.Requirement.name, models.CurriculumCourse.credits)
         .join(models.CurriculumCourse, models.CurriculumCourse.course_id == models.Course.id)
         .outerjoin(
             models.Requirement, models.Requirement.id == models.CurriculumCourse.requirement_id
@@ -73,7 +73,10 @@ def list_courses(db: Session, program_id: int, version: str) -> list[Course]:
     for course_id, code in db.execute(
         select(models.CoursePrerequisite.course_id, prerequisite.c.code)
         .join(prerequisite, prerequisite.c.id == models.CoursePrerequisite.prerequisite_id)
-        .where(models.CoursePrerequisite.course_id.in_([course.id for course, _ in rows]))
+        .where(
+            models.CoursePrerequisite.course_id.in_([course.id for course, _, _ in rows]),
+            models.CoursePrerequisite.curriculum_id == curriculum.id,
+        )
         .order_by(prerequisite.c.code)
     ):
         needs.setdefault(course_id, []).append(code)
@@ -81,9 +84,9 @@ def list_courses(db: Session, program_id: int, version: str) -> list[Course]:
         Course(
             code=course.code,
             title=course.title,
-            credits=course.credits,
+            credits=credits,
             requirement=requirement,
             prerequisites=needs.get(course.id, []),
         )
-        for course, requirement in rows
+        for course, requirement, credits in rows
     ]

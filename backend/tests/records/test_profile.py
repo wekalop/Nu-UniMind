@@ -38,6 +38,9 @@ def test_new_profile_has_only_the_email(account):
         "email": "h.medhat2446@nu.edu.eg",
         "name": None,
         "student_no": None,
+        "program": None,
+        "curriculum_version": None,
+        "record_source": None,
     }
 
 

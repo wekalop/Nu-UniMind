@@ -243,6 +243,20 @@ export default function ChatPage() {
     }
   }
 
+  function handleSuggestionAction(target: string) {
+    if (
+      requestInProgress.current ||
+      historyRequest.current !== null ||
+      isLoadingConversation ||
+      !getAccessToken()
+    ) {
+      return;
+    }
+
+    if (target === "/profile" || target === "/onboarding") {
+      router.push(target);
+    }
+  }
   async function handleSend(question: string) {
     const trimmedQuestion = question.trim();
 
@@ -289,6 +303,7 @@ export default function ChatPage() {
       content: string,
       sources?: ChatMessage["sources"],
       structured?: ChatMessage["structured"],
+      suggestions?: ChatMessage["suggestions"],
     ) {
       if (
         controller.signal.aborted ||
@@ -303,6 +318,7 @@ export default function ChatPage() {
         content,
         sources,
         structured,
+        suggestions,
       };
 
       setMessages((previous) =>
@@ -333,6 +349,7 @@ export default function ChatPage() {
         response.answer,
         response.sources,
         response.structured,
+        response.suggestions,
       );
     } catch (error) {
       if (
@@ -482,6 +499,8 @@ export default function ChatPage() {
                 isSending={isSending}
                 studentId={studentId}
                 assistantLabel={assistantLabel}
+                onQuestion={handleSend}
+                onAction={handleSuggestionAction}
               />
             )}
 

@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
 
+    # Admin pages (/admin). One admin account, not a student. An empty password turns it off.
+    admin_username: str = "admin"
+    admin_password: SecretStr = SecretStr("")
+
     # Email (SMTP with STARTTLS). Empty SMTP_HOST writes emails to the log instead.
     smtp_host: str = ""
     smtp_port: int = 587

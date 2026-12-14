@@ -11,6 +11,7 @@ to the client.
 import logging
 
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -80,10 +81,13 @@ async def _http_error_handler(_: Request, exc: StarletteHTTPException) -> JSONRe
     )
 
 
+# 422 with the field errors. `jsonable_encoder` turns a custom validator's exception into text,
+# which plain JSON cannot hold.
 async def _validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    details = jsonable_encoder(exc.errors(), custom_encoder={Exception: str})
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content=_error_body("validation_error", "Invalid request", details=exc.errors()),
+        content=_error_body("validation_error", "Invalid request", details=details),
     )
 
 

@@ -112,7 +112,10 @@ does not send this JSON body or bearer header. The chat UI reads these events an
 assistant message as text arrives, then replaces it with the final answer and source cards.
 Failed or interrupted streams discard the incomplete draft. Leaving chat or signing out aborts
 the active request; Send stays disabled until the request finishes.
-This increment does not save conversations. It adds no dependencies, timers, queues, or retries.
+The history sidebar loads `GET /conversations`, and selecting a row opens
+`GET /conversations/{id}` into the same message list with its source cards. Because this increment
+does not save conversations, sending a question while a saved conversation is open starts a new
+chat. It adds no dependencies, timers, queues, or retries.
 
 ## Environments
 

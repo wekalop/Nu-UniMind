@@ -35,6 +35,7 @@ yarn-error.log*
 
 # --- Data (raw uploads and local dumps stay out of git) ---
 data/**/raw/
+/data/catalog/*.generated.json
 *.dump
 *.sql.gz
 

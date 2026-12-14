@@ -15,7 +15,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: var(--touch-target);
+  min-height: max(44px, var(--touch-target));
   padding: 8px 12px;
   cursor: pointer;
   list-style: none;
@@ -27,7 +27,7 @@
 }
 
 .summary:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--navy);
   outline-offset: 2px;
 }
 
@@ -51,6 +51,7 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  gap: 3px;
 }
 
 .title,
@@ -71,6 +72,12 @@
   color: var(--muted);
   font-size: 12px;
   line-height: 1.4;
+}
+
+.card[open] .title,
+.card[open] .metadata {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .chevron {
@@ -96,16 +103,40 @@
   font-size: 13px;
   line-height: 1.6;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 800px) {
   .summary {
+    align-items: flex-start;
     gap: 8px;
-    padding: 8px 10px;
+    padding: 10px;
+  }
+
+  .title,
+  .metadata {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .title {
+    font-size: 12px;
+  }
+
+  .metadata {
+    font-size: 11px;
+  }
+
+  .chevron {
+    margin-top: 6px;
+  }
+
+  .card[open] .chevron {
+    margin-top: 10px;
   }
 
   .excerpt {
-    padding: 0 10px 10px 10px;
+    padding: 0 10px 10px;
   }
 }
 

@@ -1,9 +1,12 @@
 import UniMindBrand from "@/components/UniMindBrand";
+import HistoryList from "./HistoryList";
 import StudentAvatar from "./StudentAvatar";
 import styles from "./ChatSidebar.module.css";
 
 type ChatSidebarProps = {
   onSignOut: () => void;
+  onOpenConversation: (conversationId: number) => void;
+  activeConversationId: number | null;
   studentId: string;
   name: string | null;
   studentNo: string | null;
@@ -18,6 +21,8 @@ function shortName(name: string | null): string {
 
 export default function ChatSidebar({
   onSignOut,
+  onOpenConversation,
+  activeConversationId,
   studentId,
   name,
   studentNo,
@@ -54,9 +59,12 @@ export default function ChatSidebar({
         </button>
       </nav>
 
-      <section className={styles.recentChats}>
-        <h2>Recent chats</h2>
-        <p>No recent chats yet.</p>
+      <section className={styles.recentChats} aria-labelledby="recent-chats-heading">
+        <h2 id="recent-chats-heading">Recent chats</h2>
+        <HistoryList
+          activeConversationId={activeConversationId}
+          onOpenConversation={onOpenConversation}
+        />
       </section>
 
       <div className={styles.profile}>

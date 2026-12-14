@@ -21,6 +21,7 @@ PUBLIC_ROUTES = {
     ("POST", "/auth/password-reset/request-code"),
     ("POST", "/auth/password-reset/verify"),
     ("POST", "/auth/password-reset/password"),
+    ("POST", "/admin/login"),
 }
 
 

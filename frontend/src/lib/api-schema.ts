@@ -340,10 +340,90 @@ export interface paths {
         patch: operations["rename_conversation_conversations__conversation_id__patch"];
         trace?: never;
     };
+    "/admin/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login */
+        post: operations["login_admin_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Students */
+        get: operations["list_students_admin_students_get"];
+        put?: never;
+        /** Create Student */
+        post: operations["create_student_admin_students_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/students/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Student */
+        delete: operations["delete_student_admin_students__account_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminLoginRequest */
+        AdminLoginRequest: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+        };
+        /**
+         * AdminStudent
+         * @description A student account. Name, ID and record source stay empty until the student adds them.
+         */
+        AdminStudent: {
+            /** Id */
+            id: number;
+            /** Email */
+            email: string;
+            /** Name */
+            name?: string | null;
+            /** Student No */
+            student_no?: string | null;
+            /** Record Source */
+            record_source?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** ChatRequest */
         ChatRequest: {
             /**
@@ -359,12 +439,39 @@ export interface components {
              */
             stream: boolean;
         };
-        /** ChatResponse */
+        /**
+         * ChatResponse
+         * @description `structured` is null for Docs answers, greetings and answers that are not a decision.
+         */
         ChatResponse: {
             /** Answer */
             answer: string;
             /** Sources */
             sources: components["schemas"]["Source"][];
+            structured?: components["schemas"]["StructuredAnswer"] | null;
+            /**
+             * Suggestions
+             * @default []
+             */
+            suggestions: components["schemas"]["Suggestion"][];
+        };
+        /**
+         * Check
+         * @description `met` and `missing` only when the student's record shows it; otherwise `pending`.
+         */
+        Check: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "met" | "pending" | "missing";
+            /** Text */
+            text: string;
+            /**
+             * Sources
+             * @default []
+             */
+            sources: number[];
         };
         /** ConversationDetail */
         ConversationDetail: {
@@ -435,7 +542,10 @@ export interface components {
             /** Message Count */
             message_count: number;
         };
-        /** Course */
+        /**
+         * Course
+         * @description A course of one curriculum, with the requirement group it counts toward.
+         */
         Course: {
             /** Code */
             code: string;
@@ -443,6 +553,13 @@ export interface components {
             title: string;
             /** Credits */
             credits: number;
+            /** Requirement */
+            requirement?: string | null;
+            /**
+             * Prerequisites
+             * @default []
+             */
+            prerequisites: string[];
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -462,7 +579,7 @@ export interface components {
         /** Faculty */
         Faculty: {
             /** Id */
-            id: string;
+            id: number;
             /** Name */
             name: string;
         };
@@ -518,8 +635,33 @@ export interface components {
             created_at: string;
         };
         /**
+         * NewStudent
+         * @description A new student account. The email must be a university address.
+         */
+        NewStudent: {
+            /**
+             * Email
+             * @example h.medhat2446@nu.edu.eg
+             */
+            email: string;
+            /**
+             * Name
+             * @example Hassan Medhat
+             */
+            name: string;
+            /**
+             * Student No
+             * @description The university ID number, digits only. Optional.
+             * @example 221002446
+             */
+            student_no?: string | null;
+            /** Password */
+            password: string;
+        };
+        /**
          * Profile
-         * @description The signed-in student's profile. Name and ID stay empty until the student adds them.
+         * @description Name and ID stay empty until the student adds them. `program`, `curriculum_version`
+         *     and `record_source` stay empty until onboarding saves a record.
          */
         Profile: {
             /** Email */
@@ -528,6 +670,18 @@ export interface components {
             name?: string | null;
             /** Student No */
             student_no?: string | null;
+            /**
+             * Program
+             * @example BSc Artificial Intelligence
+             */
+            program?: string | null;
+            /**
+             * Curriculum Version
+             * @example 2019
+             */
+            curriculum_version?: string | null;
+            /** Record Source */
+            record_source?: ("self" | "sample") | null;
         };
         /**
          * ProfileIn
@@ -546,12 +700,17 @@ export interface components {
              */
             student_no: string;
         };
-        /** Program */
+        /**
+         * Program
+         * @description A major and the curriculum versions a student can follow.
+         */
         Program: {
             /** Id */
-            id: string;
+            id: number;
             /** Name */
             name: string;
+            /** Total Credits */
+            total_credits: number;
             /** Curriculum Versions */
             curriculum_versions: string[];
         };
@@ -562,9 +721,15 @@ export interface components {
             /** Database */
             database: string;
         };
-        /** RecordCourse */
+        /**
+         * RecordCourse
+         * @description One course the student took or is taking. A completed course needs its grade.
+         */
         RecordCourse: {
-            /** Code */
+            /**
+             * Code
+             * @example CSAI 201
+             */
             code: string;
             /**
              * Term
@@ -575,12 +740,12 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "passed" | "failed" | "in_progress";
+            status: "completed" | "in_progress" | "withdrawn";
             /**
              * Grade
              * @example B+
              */
-            grade?: string | null;
+            grade?: ("A" | "A-" | "B+" | "B" | "B-" | "C+" | "C" | "C-" | "D+" | "D" | "F" | "P") | null;
         };
         /** RequestCodeRequest */
         RequestCodeRequest: {
@@ -629,32 +794,88 @@ export interface components {
             /** Document Id */
             document_id?: string | null;
         };
-        /** StudentRecord */
+        /**
+         * StructuredAnswer
+         * @description Restates the answer text; it adds no facts. Source numbers match `sources`.
+         */
+        StructuredAnswer: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "yes" | "no" | "conditional" | "not_found";
+            /**
+             * Checks
+             * @default []
+             */
+            checks: components["schemas"]["Check"][];
+            /** Next Step */
+            next_step?: string | null;
+            /** Assumptions */
+            assumptions?: string | null;
+        };
+        /**
+         * StudentRecord
+         * @description The record as saved.
+         */
         StudentRecord: {
             /** Faculty Id */
-            faculty_id: string;
+            faculty_id: number;
             /** Program Id */
-            program_id: string;
-            /** Curriculum Version */
+            program_id: number;
+            /**
+             * Curriculum Version
+             * @example 2019
+             */
             curriculum_version: string;
-            /** Courses */
-            courses: components["schemas"]["RecordCourse"][];
             /**
              * Source
+             * @default self
              * @enum {string}
              */
             source: "self" | "sample";
-        };
-        /** StudentRecordIn */
-        StudentRecordIn: {
-            /** Faculty Id */
-            faculty_id: string;
-            /** Program Id */
-            program_id: string;
-            /** Curriculum Version */
-            curriculum_version: string;
             /** Courses */
             courses: components["schemas"]["RecordCourse"][];
+        };
+        /**
+         * StudentRecordIn
+         * @description The record from onboarding. `sample` marks a sample record instead of the student's own.
+         */
+        StudentRecordIn: {
+            /** Faculty Id */
+            faculty_id: number;
+            /** Program Id */
+            program_id: number;
+            /**
+             * Curriculum Version
+             * @example 2019
+             */
+            curriculum_version: string;
+            /**
+             * Source
+             * @default self
+             * @enum {string}
+             */
+            source: "self" | "sample";
+            /** Courses */
+            courses: components["schemas"]["RecordCourse"][];
+        };
+        /**
+         * Suggestion
+         * @description `question` is set for kind `question`; `target` (an app path) for kind `action`.
+         */
+        Suggestion: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "question" | "action";
+            /** Label */
+            label: string;
+            /** Question */
+            question?: string | null;
+            /** Target */
+            target?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1094,7 +1315,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                faculty_id: string;
+                faculty_id: number;
             };
             cookie?: never;
         };
@@ -1145,7 +1366,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                program_id: string;
+                program_id: number;
             };
             cookie?: never;
         };
@@ -1300,7 +1521,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request body */
+            /** @description Program or curriculum version not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid body, a course outside the curriculum or listed twice */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1551,6 +1781,211 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    login_admin_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description Wrong username or password */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_students_admin_students_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminStudent"][];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not the admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_student_admin_students_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewStudent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminStudent"];
+                };
+            };
+            /** @description Weak password */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not the admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Email or student ID already used */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_student_admin_students__account_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not the admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Student not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

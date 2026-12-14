@@ -21,7 +21,7 @@ One FastAPI app, split into modules by folder. No microservices, no queues.
 |---|---|
 | `auth/` | Registration with emailed codes, `POST /auth/login`, JWT issue and verification, own-record rule |
 | `assistant/chat/` | `POST /chat`, streaming and saving messages |
-| `conversations/` | `GET /conversations` and `GET /conversations/{id}`: the student's own chats with messages and sources |
+| `conversations/` | `GET /conversations` and `GET /conversations/{id}`, plus `PATCH` (rename) and `DELETE`: the student's own chats with messages and sources; titles come from the first question |
 | `catalog/` | Faculties, majors and courses for onboarding |
 | `records/` | The student's self-entered record |
 | `assistant/rag/` | `RagPipeline.answer(question, mode, student_id)` with the Academic and Docs branches |

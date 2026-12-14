@@ -4,7 +4,7 @@ Plain Python, no FastAPI imports, callable from tests and other modules.
 Mock: fixed data until the PostgreSQL conversation repository lands.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from app.conversations.schemas import (
@@ -17,6 +17,10 @@ from app.conversations.schemas import (
     Source,
 )
 from app.core.errors import NotFoundError
+
+# A sidebar title is one line, so long first questions are cut at a word boundary.
+TITLE_MAX_LENGTH = 60
+DEFAULT_TITLE = "New chat"
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,7 +62,7 @@ def _utc(day: int, hour: int, minute: int, second: int = 0) -> datetime:
     return datetime(2026, 11, day, hour, minute, second, tzinfo=UTC)
 
 
-_CONVERSATIONS: tuple[_ConversationRecord, ...] = (
+_CONVERSATIONS: list[_ConversationRecord] = [
     _ConversationRecord(
         id=101,
         student_id="STU-001",
@@ -163,7 +167,7 @@ _CONVERSATIONS: tuple[_ConversationRecord, ...] = (
             ),
         ),
     ),
-)
+]
 
 
 def _to_source(source: _SourceRecord) -> Source:
@@ -208,6 +212,32 @@ def _to_detail(conversation: _ConversationRecord) -> ConversationDetail:
     )
 
 
+def title_from_question(question: str) -> str:
+    """Build a short title from the student's first question.
+
+    Whitespace is collapsed, and a long question is cut at a word boundary. `POST /chat`
+    will use this when it starts saving conversations; renaming replaces the result.
+    """
+    title = " ".join(question.split())
+    if not title:
+        return DEFAULT_TITLE
+    if len(title) <= TITLE_MAX_LENGTH:
+        return title
+
+    shortened = title[: TITLE_MAX_LENGTH + 1]
+    shortened = shortened.rsplit(" ", 1)[0] if " " in shortened else title[:TITLE_MAX_LENGTH]
+    return f"{shortened.rstrip(' ,.;:')}…"
+
+
+def _find_owned(student_id: str, conversation_id: int) -> tuple[int, _ConversationRecord]:
+    for index, conversation in enumerate(_CONVERSATIONS):
+        if conversation.id == conversation_id and conversation.student_id == student_id:
+            return index, conversation
+    # Also used when the conversation exists but belongs to another student, so the
+    # API does not reveal that the id is valid.
+    raise NotFoundError("Conversation not found")
+
+
 def list_conversations(
     student_id: str,
     *,
@@ -229,9 +259,19 @@ def list_conversations(
 
 
 def get_conversation(student_id: str, conversation_id: int) -> ConversationDetail:
-    for conversation in _CONVERSATIONS:
-        if conversation.id == conversation_id and conversation.student_id == student_id:
-            return _to_detail(conversation)
-    # Also used when the conversation exists but belongs to another student, so the
-    # API does not reveal that the id is valid.
-    raise NotFoundError("Conversation not found")
+    _, conversation = _find_owned(student_id, conversation_id)
+    return _to_detail(conversation)
+
+
+def rename_conversation(student_id: str, conversation_id: int, title: str) -> ConversationSummary:
+    """Replace one conversation's title. The updated time stays the last message time."""
+    index, conversation = _find_owned(student_id, conversation_id)
+    renamed = replace(conversation, title=title)
+    _CONVERSATIONS[index] = renamed
+    return _to_summary(renamed)
+
+
+def delete_conversation(student_id: str, conversation_id: int) -> None:
+    """Delete one conversation; its messages go with it, like the database cascade."""
+    index, _ = _find_owned(student_id, conversation_id)
+    del _CONVERSATIONS[index]

@@ -5,6 +5,7 @@ from functools import lru_cache
 
 from google import genai
 from google.genai import types
+from pydantic import BaseModel
 
 from app.core.config import get_settings
 
@@ -33,6 +34,22 @@ def generate(system: str, prompt: str) -> str:
     return (response.text or "").strip()
 
 
+# Ask the LLM for JSON in the shape of `schema` and return it validated.
+def generate_json[T: BaseModel](system: str, prompt: str, schema: type[T]) -> T:
+    response = _client().models.generate_content(
+        model=get_settings().llm_model or DEFAULT_MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=system,
+            temperature=0,
+            response_mime_type="application/json",
+            response_schema=schema,
+        ),
+    )
+    return schema.model_validate_json(response.text or "")
+
+
+# Stream the answer text chunk by chunk as the LLM writes it.
 def stream(system: str, prompt: str) -> Iterator[str]:
     for chunk in _client().models.generate_content_stream(
         model=get_settings().llm_model or DEFAULT_MODEL,

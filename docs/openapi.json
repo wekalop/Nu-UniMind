@@ -836,7 +836,7 @@
                 "examples": {
                   "academic": {
                     "value": {
-                      "answer": "Mock answer: you can take this course next semester.",
+                      "answer": "Yes, if you pass MATH 251 this term. Machine Learning needs CSCI 211 [1] and MATH 251 [1], and your Spring load must stay within the credit limit [2].",
                       "sources": [
                         {
                           "title": "Mock bylaw",
@@ -844,6 +844,56 @@
                           "version": "2023",
                           "excerpt": "Mock excerpt from the bylaw.",
                           "document_id": "mock-bylaw-2023"
+                        },
+                        {
+                          "title": "Mock curriculum",
+                          "page": 4,
+                          "version": "2023"
+                        }
+                      ],
+                      "structured": {
+                        "verdict": "conditional",
+                        "checks": [
+                          {
+                            "status": "met",
+                            "text": "CSCI 211 Data Structures passed",
+                            "sources": [
+                              1
+                            ]
+                          },
+                          {
+                            "status": "pending",
+                            "text": "MATH 251 Probability, in progress",
+                            "sources": [
+                              1
+                            ]
+                          },
+                          {
+                            "status": "met",
+                            "text": "Spring load within the credit limit",
+                            "sources": [
+                              2
+                            ]
+                          }
+                        ],
+                        "next_step": "Keep MATH 251 on track, then add Machine Learning at registration.",
+                        "assumptions": "Assumes you pass MATH 251 and the Spring schedule holds."
+                      },
+                      "suggestions": [
+                        {
+                          "kind": "question",
+                          "label": "What if I fail MATH 251?",
+                          "question": "What if I fail MATH 251?"
+                        },
+                        {
+                          "kind": "question",
+                          "label": "Do I need it to graduate?",
+                          "question": "Is Machine Learning required to graduate?"
+                        },
+                        {
+                          "kind": "action",
+                          "label": "Open graduation audit",
+                          "target": "/academics/audit"
                         }
                       ]
                     }
@@ -857,7 +907,8 @@
                           "page": 1,
                           "version": "2023"
                         }
-                      ]
+                      ],
+                      "suggestions": []
                     }
                   }
                 }
@@ -1447,6 +1498,24 @@
             },
             "type": "array",
             "title": "Sources"
+          },
+          "structured": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StructuredAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "type": "array",
+            "title": "Suggestions",
+            "default": []
           }
         },
         "type": "object",
@@ -1454,7 +1523,40 @@
           "answer",
           "sources"
         ],
-        "title": "ChatResponse"
+        "title": "ChatResponse",
+        "description": "`structured` is null for Docs answers, greetings and answers that are not a decision."
+      },
+      "Check": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "met",
+              "pending",
+              "missing"
+            ],
+            "title": "Status"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "sources": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "text"
+        ],
+        "title": "Check",
+        "description": "`met` and `missing` only when the student's record shows it; otherwise `pending`."
       },
       "ConversationDetail": {
         "properties": {
@@ -2157,6 +2259,56 @@
         "title": "Source",
         "description": "A document passage an answer is based on. Same shape as in conversation history."
       },
+      "StructuredAnswer": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "conditional",
+              "not_found"
+            ],
+            "title": "Verdict"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array",
+            "title": "Checks",
+            "default": []
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step"
+          },
+          "assumptions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assumptions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict"
+        ],
+        "title": "StructuredAnswer",
+        "description": "Restates the answer text; it adds no facts. Source numbers match `sources`."
+      },
       "StudentRecord": {
         "properties": {
           "faculty_id": {
@@ -2248,6 +2400,51 @@
         ],
         "title": "StudentRecordIn",
         "description": "The record from onboarding. `sample` marks a sample record instead of the student's own."
+      },
+      "Suggestion": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "question",
+              "action"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "Suggestion",
+        "description": "`question` is set for kind `question`; `target` (an app path) for kind `action`."
       },
       "ValidationError": {
         "properties": {

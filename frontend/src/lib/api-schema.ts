@@ -431,12 +431,39 @@ export interface components {
              */
             stream: boolean;
         };
-        /** ChatResponse */
+        /**
+         * ChatResponse
+         * @description `structured` is null for Docs answers, greetings and answers that are not a decision.
+         */
         ChatResponse: {
             /** Answer */
             answer: string;
             /** Sources */
             sources: components["schemas"]["Source"][];
+            structured?: components["schemas"]["StructuredAnswer"] | null;
+            /**
+             * Suggestions
+             * @default []
+             */
+            suggestions: components["schemas"]["Suggestion"][];
+        };
+        /**
+         * Check
+         * @description `met` and `missing` only when the student's record shows it; otherwise `pending`.
+         */
+        Check: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "met" | "pending" | "missing";
+            /** Text */
+            text: string;
+            /**
+             * Sources
+             * @default []
+             */
+            sources: number[];
         };
         /** ConversationDetail */
         ConversationDetail: {
@@ -736,6 +763,26 @@ export interface components {
             document_id?: string | null;
         };
         /**
+         * StructuredAnswer
+         * @description Restates the answer text; it adds no facts. Source numbers match `sources`.
+         */
+        StructuredAnswer: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "yes" | "no" | "conditional" | "not_found";
+            /**
+             * Checks
+             * @default []
+             */
+            checks: components["schemas"]["Check"][];
+            /** Next Step */
+            next_step?: string | null;
+            /** Assumptions */
+            assumptions?: string | null;
+        };
+        /**
          * StudentRecord
          * @description The record as saved.
          */
@@ -780,6 +827,23 @@ export interface components {
             source: "self" | "sample";
             /** Courses */
             courses: components["schemas"]["RecordCourse"][];
+        };
+        /**
+         * Suggestion
+         * @description `question` is set for kind `question`; `target` (an app path) for kind `action`.
+         */
+        Suggestion: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "question" | "action";
+            /** Label */
+            label: string;
+            /** Question */
+            question?: string | null;
+            /** Target */
+            target?: string | null;
         };
         /** ValidationError */
         ValidationError: {

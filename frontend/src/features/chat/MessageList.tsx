@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import type { ChatMessage } from "./types";
 import AnswerText from "./AnswerText";
 import StructuredAnswerCard from "./StructuredAnswerCard";
+import SuggestedFollowUps from "./SuggestedFollowUps";
 import AssistantAvatar from "./AssistantAvatar";
 import StudentAvatar from "./StudentAvatar";
 import SourceCard from "./SourceCard";
@@ -15,6 +16,8 @@ type MessageListProps = {
   isSending?: boolean;
   studentId: string;
   assistantLabel?: string;
+  onQuestion: (question: string) => void;
+  onAction: (target: string) => void;
 };
 
 export default function MessageList({
@@ -22,8 +25,12 @@ export default function MessageList({
   isSending = false,
   studentId,
   assistantLabel = "Academic Assistant",
+  onQuestion,
+  onAction,
 }: MessageListProps) {
   const messageListRef = useRef<HTMLDivElement>(null);
+
+  const latestMessage = messages.at(-1);
 
   useEffect(() => {
     const messageList = messageListRef.current;
@@ -128,6 +135,19 @@ export default function MessageList({
                     )}
                   </div>
                 </section>
+              )}
+
+            {message.role === "assistant" &&
+              message.id === latestMessage?.id &&
+              !isSending &&
+              message.suggestions &&
+              message.suggestions.length > 0 && (
+                <SuggestedFollowUps
+                  suggestions={message.suggestions}
+                  onQuestion={onQuestion}
+                  onAction={onAction}
+                  disabled={isSending}
+                />
               )}
           </div>
 

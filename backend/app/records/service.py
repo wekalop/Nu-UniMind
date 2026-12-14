@@ -76,8 +76,14 @@ def _student(db: Session, student_id: str) -> Student:
 
 # The profile as the API returns it.
 def _profile(student: Student) -> Profile:
+    curriculum = student.curriculum
     return Profile(
-        email=student.credentials.email, name=student.name, student_no=student.student_no
+        email=student.credentials.email,
+        name=student.name,
+        student_no=student.student_no,
+        program=curriculum.program.name if curriculum else None,
+        curriculum_version=curriculum.version if curriculum else None,
+        record_source=student.record_source,
     )
 
 

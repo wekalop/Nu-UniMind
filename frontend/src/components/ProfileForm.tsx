@@ -53,7 +53,7 @@ export default function ProfileForm() {
       .catch(() => {});
   }, [router, token]);
 
-  // Save the profile, then open the chat.
+  // Save the profile, then set up the academic record.
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSaving) return;
@@ -61,7 +61,7 @@ export default function ProfileForm() {
     setError("");
     try {
       await saveProfile(name.trim(), studentNo.trim());
-      router.replace("/chat");
+      router.replace("/onboarding");
     } catch (caught: unknown) {
       setError(errorMessage(caught));
       setIsSaving(false);
@@ -74,7 +74,7 @@ export default function ProfileForm() {
 
   return (
     <form className={formStyles.form} method="post" onSubmit={handleSubmit}>
-      <p className={styles.stepLabel}>Last step</p>
+      <p className={styles.stepLabel}>Almost there</p>
 
       <header className={formStyles.heading}>
         <h2>Tell us about you</h2>

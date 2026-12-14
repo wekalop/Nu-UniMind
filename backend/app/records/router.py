@@ -44,9 +44,22 @@ def save_profile(
     return service.save_profile(db, student_id, body)
 
 
-# PUT /me/record: save the student's self-entered record (mock for now).
-@router.put("/record", response_model=StudentRecord, responses={**_unauthorized, **_invalid_body})
+# PUT /me/record: save the record from onboarding, replacing any earlier one.
+@router.put(
+    "/record",
+    response_model=StudentRecord,
+    responses={
+        **_unauthorized,
+        404: {"model": ErrorResponse, "description": "Program or curriculum version not found"},
+        422: {
+            "model": ErrorResponse,
+            "description": "Invalid body, a course outside the curriculum or listed twice",
+        },
+    },
+)
 def save_record(
-    body: StudentRecordIn, student_id: Annotated[str, Depends(get_current_student_id)]
+    body: StudentRecordIn,
+    student_id: Annotated[str, Depends(get_current_student_id)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> StudentRecord:
-    return service.save_record(student_id, body)
+    return service.save_record(db, student_id, body)

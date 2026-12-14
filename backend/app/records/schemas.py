@@ -1,26 +1,43 @@
 """Pydantic request and response models for the student record."""
 
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+Grade = Literal["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F", "P"]
 
 
+# One course on the record.
 class RecordCourse(BaseModel):
-    code: str
-    term: str = Field(examples=["Fall 2025"])
-    status: Literal["passed", "failed", "in_progress"]
-    grade: str | None = Field(default=None, examples=["B+"])
+    """One course the student took or is taking. A completed course needs its grade."""
+
+    code: str = Field(max_length=30, examples=["CSAI 201"])
+    term: str = Field(pattern=r"^(Fall|Spring|Summer) \d{4}$", examples=["Fall 2025"])
+    status: Literal["completed", "in_progress", "withdrawn"]
+    grade: Grade | None = Field(default=None, examples=["B+"])
+
+    # A grade only makes sense for a finished course, and a finished course must have one.
+    @model_validator(mode="after")
+    def grade_matches_status(self) -> Self:
+        if (self.status == "completed") != (self.grade is not None):
+            raise ValueError("a completed course needs a grade; other courses take none")
+        return self
 
 
+# The record sent from onboarding.
 class StudentRecordIn(BaseModel):
-    faculty_id: str
-    program_id: str
-    curriculum_version: str
-    courses: list[RecordCourse]
+    """The record from onboarding. `sample` marks a sample record instead of the student's own."""
+
+    faculty_id: int
+    program_id: int
+    curriculum_version: str = Field(max_length=20, examples=["2019"])
+    source: Literal["self", "sample"] = "self"
+    courses: list[RecordCourse] = Field(max_length=200)
 
 
+# The record as saved.
 class StudentRecord(StudentRecordIn):
-    source: Literal["self", "sample"]
+    """The record as saved."""
 
 
 class ProfileIn(BaseModel):

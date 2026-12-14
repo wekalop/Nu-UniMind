@@ -496,7 +496,10 @@ export interface components {
             /** Message Count */
             message_count: number;
         };
-        /** Course */
+        /**
+         * Course
+         * @description A course of one curriculum, with the requirement group it counts toward.
+         */
         Course: {
             /** Code */
             code: string;
@@ -504,6 +507,13 @@ export interface components {
             title: string;
             /** Credits */
             credits: number;
+            /** Requirement */
+            requirement?: string | null;
+            /**
+             * Prerequisites
+             * @default []
+             */
+            prerequisites: string[];
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -523,7 +533,7 @@ export interface components {
         /** Faculty */
         Faculty: {
             /** Id */
-            id: string;
+            id: number;
             /** Name */
             name: string;
         };
@@ -631,12 +641,17 @@ export interface components {
              */
             student_no: string;
         };
-        /** Program */
+        /**
+         * Program
+         * @description A major and the curriculum versions a student can follow.
+         */
         Program: {
             /** Id */
-            id: string;
+            id: number;
             /** Name */
             name: string;
+            /** Total Credits */
+            total_credits: number;
             /** Curriculum Versions */
             curriculum_versions: string[];
         };
@@ -647,9 +662,15 @@ export interface components {
             /** Database */
             database: string;
         };
-        /** RecordCourse */
+        /**
+         * RecordCourse
+         * @description One course the student took or is taking. A completed course needs its grade.
+         */
         RecordCourse: {
-            /** Code */
+            /**
+             * Code
+             * @example CSAI 201
+             */
             code: string;
             /**
              * Term
@@ -660,12 +681,12 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "passed" | "failed" | "in_progress";
+            status: "completed" | "in_progress" | "withdrawn";
             /**
              * Grade
              * @example B+
              */
-            grade?: string | null;
+            grade?: ("A" | "A-" | "B+" | "B" | "B-" | "C+" | "C" | "C-" | "D+" | "D" | "F" | "P") | null;
         };
         /** RequestCodeRequest */
         RequestCodeRequest: {
@@ -714,30 +735,49 @@ export interface components {
             /** Document Id */
             document_id?: string | null;
         };
-        /** StudentRecord */
+        /**
+         * StudentRecord
+         * @description The record as saved.
+         */
         StudentRecord: {
             /** Faculty Id */
-            faculty_id: string;
+            faculty_id: number;
             /** Program Id */
-            program_id: string;
-            /** Curriculum Version */
+            program_id: number;
+            /**
+             * Curriculum Version
+             * @example 2019
+             */
             curriculum_version: string;
-            /** Courses */
-            courses: components["schemas"]["RecordCourse"][];
             /**
              * Source
+             * @default self
              * @enum {string}
              */
             source: "self" | "sample";
+            /** Courses */
+            courses: components["schemas"]["RecordCourse"][];
         };
-        /** StudentRecordIn */
+        /**
+         * StudentRecordIn
+         * @description The record from onboarding. `sample` marks a sample record instead of the student's own.
+         */
         StudentRecordIn: {
             /** Faculty Id */
-            faculty_id: string;
+            faculty_id: number;
             /** Program Id */
-            program_id: string;
-            /** Curriculum Version */
+            program_id: number;
+            /**
+             * Curriculum Version
+             * @example 2019
+             */
             curriculum_version: string;
+            /**
+             * Source
+             * @default self
+             * @enum {string}
+             */
+            source: "self" | "sample";
             /** Courses */
             courses: components["schemas"]["RecordCourse"][];
         };
@@ -1179,7 +1219,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                faculty_id: string;
+                faculty_id: number;
             };
             cookie?: never;
         };
@@ -1230,7 +1270,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                program_id: string;
+                program_id: number;
             };
             cookie?: never;
         };
@@ -1385,7 +1425,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request body */
+            /** @description Program or curriculum version not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid body, a course outside the curriculum or listed twice */
             422: {
                 headers: {
                     [name: string]: unknown;

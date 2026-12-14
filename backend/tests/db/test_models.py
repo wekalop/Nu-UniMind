@@ -50,9 +50,22 @@ def test_a_course_counts_once_per_curriculum() -> None:
 
 
 # The bylaw lists zero-credit courses, so the catalog must accept them; negative hours stay out.
+# Hours sit on the curriculum row, because the same course can differ between curricula.
 def test_a_course_may_carry_no_credit_hours() -> None:
-    checks = {str(c.sqltext) for c in TABLES["courses"].constraints if hasattr(c, "sqltext")}
+    checks = {
+        str(c.sqltext) for c in TABLES["curriculum_courses"].constraints if hasattr(c, "sqltext")
+    }
     assert "credits >= 0" in checks
+
+
+# The shared course row holds the code and title only, so hours have one source of truth.
+def test_a_course_row_holds_no_credit_hours() -> None:
+    assert "credits" not in TABLES["courses"].c
+
+
+def test_a_prerequisite_belongs_to_one_curriculum() -> None:
+    primary_key = {c.name for c in TABLES["course_prerequisites"].primary_key.columns}
+    assert primary_key == {"curriculum_id", "course_id", "prerequisite_id"}
 
 
 def test_a_student_cannot_repeat_a_course_in_the_same_term() -> None:

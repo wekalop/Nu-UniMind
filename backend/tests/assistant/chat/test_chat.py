@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from app.assistant.chat.service import EXAMPLE_ANSWERS
@@ -47,3 +49,51 @@ def test_chat_rejects_unknown_mode(client):
     response = client.post("/chat", json={"mode": "other", "question": "Hi"}, headers=AUTH)
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("mode", ["academic", "docs"])
+def test_chat_stream_sends_json_events_then_final_answer(client, monkeypatch, mode):
+    def chunks(question, chosen_mode):
+        assert (question, chosen_mode) == ("Hi", mode)
+        yield 'Hello "student"\nأهلاً'
+        yield EXAMPLE_ANSWERS[mode]
+
+    monkeypatch.setattr(pipeline, "stream", chunks)
+    response = client.post(
+        "/chat", json={"mode": mode, "question": "Hi", "stream": True}, headers=AUTH
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["x-accel-buffering"] == "no"
+    events = response.text.strip().split("\n\n")
+    assert events[0].startswith("event: delta\ndata: ")
+    assert json.loads(events[0].split("data: ", 1)[1]) == {"text": 'Hello "student"\nأهلاً'}
+    assert events[1].startswith("event: done\ndata: ")
+    assert json.loads(events[1].split("data: ", 1)[1]) == EXAMPLE_ANSWERS[mode].model_dump()
+
+
+@pytest.mark.parametrize("partial", [False, True])
+def test_chat_stream_reports_errors_without_a_done_event(client, monkeypatch, partial):
+    def down(question, mode):
+        if partial:
+            yield "Partial answer"
+        raise AppError("Search unavailable.", code="search_unavailable", status_code=503)
+
+    monkeypatch.setattr(pipeline, "stream", down)
+    response = client.post(
+        "/chat", json={"mode": "academic", "question": "Hi", "stream": True}, headers=AUTH
+    )
+
+    assert response.status_code == 200
+    assert "event: error\n" in response.text
+    assert "event: done" not in response.text
+    error = json.loads(response.text.strip().split("data: ")[-1])["error"]
+    assert error["code"] == "search_unavailable"
+    assert error["request_id"] != "-"
+
+
+def test_stream_requires_authentication_before_running_pipeline(client, monkeypatch):
+    monkeypatch.setattr(pipeline, "stream", lambda *args: pytest.fail("Unauthenticated call"))
+    response = client.post("/chat", json={"mode": "docs", "question": "Hi", "stream": True})
+    assert response.status_code == 401

@@ -86,6 +86,17 @@ def test_kind_isolation_and_old_versions_are_preserved(store):
         )
     )
     assert len(store.search("procedure", "learning")) == 1
+    store.ingest(
+        make_chunks(
+            document_id="specification",
+            kind="program_specification",
+            curriculum_version=None,
+            version="22-23",
+        )
+    )
+    assert store.search("bylaw", "learning", {"program": "ai", "curriculum_version": "2019"}) == old
+    specifications = store.search("program_specification", "learning", {"program": "ai"})
+    assert [result.document_id for result in specifications] == ["specification"]
 
 
 @pytest.mark.parametrize("filters", [None, {}, {"program": "ai"}])

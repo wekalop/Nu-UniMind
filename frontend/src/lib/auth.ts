@@ -1,29 +1,13 @@
 import { apiFetch } from "@/lib/api";
+import type { components } from "@/lib/api-schema";
 
-// Types below match docs/openapi.json. Update them when the auth endpoints change.
+// Types below are generated from docs/openapi.json. Do not edit them by hand.
 
-export type LoginRequest = {
-  email: string;
-  password: string;
-};
-
-export type LoginResponse = {
-  access_token: string;
-  token_type?: "bearer";
-};
-
-export type RequestCodeResponse = {
-  email: string;
-  expires_in_seconds: number;
-};
-
-export type VerifyCodeResponse = {
-  registration_token: string;
-};
-
-export type ResetTokenResponse = {
-  reset_token: string;
-};
+export type LoginRequest = components["schemas"]["LoginRequest"];
+export type LoginResponse = components["schemas"]["LoginResponse"];
+export type RequestCodeResponse = components["schemas"]["RequestCodeResponse"];
+export type VerifyCodeResponse = components["schemas"]["VerifyCodeResponse"];
+export type ResetTokenResponse = components["schemas"]["ResetTokenResponse"];
 
 // Send a POST with a JSON body and return the typed response.
 function post<T>(path: string, body: unknown): Promise<T> {

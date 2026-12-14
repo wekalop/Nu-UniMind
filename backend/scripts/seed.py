@@ -1,11 +1,12 @@
 """Load one curriculum's catalog into PostgreSQL from a seed file.
 
 A seed file describes one curriculum: its faculty, program, requirement groups, and every course
-with its credit hours and prerequisites. Running the script again changes nothing, so it is safe
-to run on a database that is already seeded.
+with its credit hours and prerequisites. Credit hours and prerequisite links are stored against
+the curriculum, so two curricula can give the same course different hours. Running the script
+again changes nothing, so it is safe to run on a database that is already seeded.
 
     docker compose exec backend python -m scripts.seed
-    cd backend && python -m scripts.seed --file ../data/catalog/nu-ai-2019.json --dry-run
+    cd backend && python -m scripts.seed --dry-run
 
 Scripts reuse `app.core.config` and `app.db.session`; they never read environment variables.
 """
@@ -32,9 +33,6 @@ from app.db.models import (
 )
 from app.db.session import get_sessionmaker
 
-# Repository root in a source checkout, /data in the backend container (compose mounts ./data).
-DEFAULT_FILE = Path(__file__).resolve().parents[2] / "data/catalog/nu-ai-2019.json"
-
 
 def validate(catalog: dict[str, Any]) -> None:
     """Fail before touching the database when the file points at something it does not define."""
@@ -49,6 +47,9 @@ def validate(catalog: dict[str, Any]) -> None:
     for entry in catalog["courses"]:
         if entry["requirement"] not in groups:
             raise ValueError(f"{entry['code']}: unknown requirement {entry['requirement']!r}")
+        credits = entry.get("credits")
+        if not isinstance(credits, int) or isinstance(credits, bool) or credits < 0:
+            raise ValueError(f"{entry['code']}: credits must be a whole number, 0 or more")
         for code in entry.get("prerequisites", []):
             if code not in known:
                 raise ValueError(f"{entry['code']}: unknown prerequisite {code!r}")
@@ -117,29 +118,26 @@ def seed(session: Session, catalog: dict[str, Any]) -> int:
     # Courses first, so every prerequisite exists before the second pass links them.
     courses: dict[str, Course] = {}
     for entry in catalog["courses"]:
-        course, made = get_or_create(
-            session,
-            Course,
-            {"title": entry["title"], "credits": entry["credits"]},
-            code=entry["code"],
-        )
+        course, made = get_or_create(session, Course, {"title": entry["title"]}, code=entry["code"])
         courses[entry["code"]] = course
         created += made
 
         _, made = get_or_create(
             session,
             CurriculumCourse,
-            {"requirement_id": groups[entry["requirement"]].id},
+            {"requirement_id": groups[entry["requirement"]].id, "credits": entry["credits"]},
             curriculum_id=curriculum.id,
             course_id=course.id,
         )
         created += made
 
+    # A link carries the curriculum too, so it can never point outside the file being loaded.
     for entry in catalog["courses"]:
         for code in entry.get("prerequisites", []):
             _, made = get_or_create(
                 session,
                 CoursePrerequisite,
+                curriculum_id=curriculum.id,
                 course_id=courses[entry["code"]].id,
                 prerequisite_id=courses[code].id,
             )
@@ -163,8 +161,7 @@ def main() -> None:
     parser.add_argument(
         "--file",
         type=Path,
-        default=DEFAULT_FILE,
-        help=f"seed file to load (default: {DEFAULT_FILE})",
+        help="seed file to load (default: extract the AI 2019 bylaw)",
     )
     parser.add_argument(
         "--dry-run",
@@ -177,12 +174,22 @@ def main() -> None:
     # turns its per-statement log on by itself when DEBUG is set, and only a global switch stops it.
     logging.disable(logging.INFO)
 
-    catalog = json.loads(args.file.read_text(encoding="utf-8"))
+    if args.file:
+        catalog = json.loads(args.file.read_text(encoding="utf-8"))
+        source_name = args.file.name
+    else:
+        from scripts.extract_catalog import extract_catalog
+
+        catalog = extract_catalog("ai")
+        source_name = Path(catalog["source"]).name
     validate(catalog)
-    print(f"{args.file.name}: {len(catalog['courses'])} courses, file is valid")
+    print(f"{source_name}: {len(catalog['courses'])} courses, catalog is valid")
 
     if args.dry_run:
         return
+
+    if not catalog["curriculum"].get("effective_from"):
+        parser.error("The curriculum needs a confirmed effective_from date before seeding.")
 
     with get_sessionmaker()() as session:
         created = seed(session, catalog)

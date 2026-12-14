@@ -2,3 +2,8 @@
   width: 100%;
   max-width: 336px;
 }
+
+/* Onboarding lists courses, so its card is wider. */
+.wideCard {
+  max-width: 560px;
+}

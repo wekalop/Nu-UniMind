@@ -14,6 +14,7 @@ import ChatInput from "@/features/chat/ChatInput";
 import AssistantSwitch from "@/features/chat/AssistantSwitch";
 import SourcesPanel from "@/features/chat/SourcesPanel";
 import MobileNavigation from "@/features/chat/MobileNavigation";
+import StudentRecordIndicator from "@/features/chat/StudentRecordIndicator";
 
 import type { ChatMessage } from "@/features/chat/types";
 import { streamChat, type ChatMode } from "@/lib/chat";
@@ -72,6 +73,7 @@ export default function ChatPage() {
 
   const [error, setError] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileError, setProfileError] = useState(false);
 
   const requestInProgress = useRef(false);
 
@@ -101,16 +103,29 @@ export default function ChatPage() {
   useEffect(() => {
     if (!token) return;
 
+    let cancelled = false;
+
     getProfile()
       .then((loaded) => {
+        if (cancelled) return;
+
         if (!loaded.name || !loaded.student_no) {
           router.replace("/profile");
           return;
         }
 
         setProfile(loaded);
+        setProfileError(false);
       })
-      .catch(() => { });
+      .catch(() => {
+        if (!cancelled) {
+          setProfileError(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [router, token]);
 
   function handleSignOut() {
@@ -407,6 +422,13 @@ export default function ChatPage() {
                 ? `Saved conversation · ${activeConversation.title}`
                 : assistantLabel}
             </p>
+
+            {mode === "academic" && (
+              <StudentRecordIndicator
+                profile={profile}
+                hasError={profileError}
+              />
+            )}
           </div>
 
           <div className={styles.headerActions}>

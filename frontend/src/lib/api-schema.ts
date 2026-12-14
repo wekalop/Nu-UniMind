@@ -663,6 +663,8 @@ export interface components {
             curriculum_version?: string | null;
             /** Record Source */
             record_source?: ("self" | "sample") | null;
+            /** Transcript Reminder Term */
+            transcript_reminder_term?: string | null;
         };
         /**
          * ProfileIn

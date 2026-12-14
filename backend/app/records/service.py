@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.catalog.service import get_curriculum
 from app.core.errors import AppError, NotFoundError, UnauthorizedError
 from app.db.models import Course, CurriculumCourse, Enrollment, Program, Student
+from app.records.reminders import transcript_reminder_term
 from app.records.schemas import Profile, ProfileIn, StudentRecord, StudentRecordIn
 
 
@@ -75,7 +76,7 @@ def _student(db: Session, student_id: str) -> Student:
 
 
 # The profile as the API returns it.
-def _profile(student: Student) -> Profile:
+def _profile(db: Session, student: Student) -> Profile:
     curriculum = student.curriculum
     return Profile(
         email=student.credentials.email,
@@ -84,12 +85,13 @@ def _profile(student: Student) -> Profile:
         program=curriculum.program.name if curriculum else None,
         curriculum_version=curriculum.version if curriculum else None,
         record_source=student.record_source,
+        transcript_reminder_term=transcript_reminder_term(db, student),
     )
 
 
 # GET /me: the signed-in student's own profile.
 def get_profile(db: Session, student_id: str) -> Profile:
-    return _profile(_student(db, student_id))
+    return _profile(db, _student(db, student_id))
 
 
 # PUT /me/profile: save the student's name and university ID. An ID can belong to one
@@ -106,4 +108,4 @@ def save_profile(db: Session, student_id: str, body: ProfileIn) -> Profile:
     student.name = body.name
     student.student_no = body.student_no
     db.commit()
-    return _profile(student)
+    return _profile(db, student)

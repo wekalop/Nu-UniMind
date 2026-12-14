@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 import ChatSidebar from "@/features/chat/ChatSidebar";
 import MessageList from "@/features/chat/MessageList";
@@ -438,6 +439,13 @@ export default function ChatPage() {
             }
           />
         </div>
+
+        {profile?.transcript_reminder_term && (
+          <aside className={styles.transcriptReminder} aria-label="Transcript reminder">
+            <span>Remember to upload your {profile.transcript_reminder_term} grades report.</span>
+            <Link href="/onboarding">Upload your transcript</Link>
+          </aside>
+        )}
 
         <div className={styles.chatWorkspace}>
           <section

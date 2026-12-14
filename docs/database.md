@@ -186,6 +186,35 @@ docker compose exec backend python -m scripts.seed
 docker compose exec backend python -m scripts.seed --file ../data/catalog/<name>.json --dry-run
 ```
 
+The file it reads, `data/catalog/nu-ai-2019.json`, was transcribed from
+`data/sources/bylaws/nu-ai-bylaws-2019.pdf` (course tables on pages 18–23, study plan on pages
+24–27). Farha's catalog extraction produces the same shape, so a new program is a new file and no
+code change. The file's `notes` list what the bylaw leaves open: the Applied AI group states 30
+compulsory credits but lists 27, the study plan and the course tables disagree on two
+prerequisites, and prerequisites marked "or concurrent" are not stored, because the schema models
+a course you must finish first.
+
+## Differences from the class diagram
+
+`docs/diagrams.md` shows `email` and `passwordHash` on `Student`. The user story (sub-task 4) asks for a
+separate credentials table, so they live in `student_credentials`. Other differences:
+
+- `Curriculum ↔ Course "includes"` is the table `curriculum_courses`. It also carries the
+  requirement group and the credit hours, which the diagram does not show.
+- The diagram gives `Course` its `credits`, and links `Course` to `Course` for prerequisites.
+  Credit hours and both ends of a prerequisite link are per curriculum, so they live in
+  `curriculum_courses` and `course_prerequisites` (`curriculum_id` included).
+- `requirements` is new. The graduation audit needs the groups, and the catalog does not provide them yet.
+- The diagram has no elective rules. The bylaws state choices the requirement groups cannot express
+  (4 credits from three courses, choose 1, 6 credits plus two compulsory courses, any `NSCI`
+  course), so `elective_groups`, `elective_group_courses` and `elective_group_prefixes` carry them.
+- `students.name`, `curriculum_id` and `record_source` are empty at registration, because the
+  student only gives a username and a password. They fill in during onboarding.
+- `student_no` (the university number) is optional. Registration does not ask for it.
+- `verification_codes` comes from a second migration (`add verification codes`), owned by Hassan's registration work.
+
+## Catalog versions and effective dates
+
 The loader refuses a file whose curriculum has no effective date. Each catalog is extracted with
 its own date, taken from the document body; when the body states no year, from the year in the file
 name. `--effective-from` applies to one program at a time, so `all` cannot be used for the six:
@@ -217,33 +246,6 @@ contradict the file that carries it. The version string is the intake year, so o
 `curricula.version`, the onboarding screen and the `curriculum_version` tag on that document's
 chunks in the Vector DB. The extractor writes `22-23` for all three specifications today and needs
 to write `2022`, `2020` and `2021` instead.
-
-The file it reads, `data/catalog/nu-ai-2019.json`, was transcribed from
-`data/sources/bylaws/nu-ai-bylaws-2019.pdf` (course tables on pages 18–23, study plan on pages
-24–27). Farha's catalog extraction produces the same shape, so a new program is a new file and no
-code change. The file's `notes` list what the bylaw leaves open: the Applied AI group states 30
-compulsory credits but lists 27, the study plan and the course tables disagree on two
-prerequisites, and prerequisites marked "or concurrent" are not stored, because the schema models
-a course you must finish first.
-
-## Differences from the class diagram
-
-`docs/diagrams.md` shows `email` and `passwordHash` on `Student`. The user story (sub-task 4) asks for a
-separate credentials table, so they live in `student_credentials`. Other differences:
-
-- `Curriculum ↔ Course "includes"` is the table `curriculum_courses`. It also carries the
-  requirement group and the credit hours, which the diagram does not show.
-- The diagram gives `Course` its `credits`, and links `Course` to `Course` for prerequisites.
-  Credit hours and both ends of a prerequisite link are per curriculum, so they live in
-  `curriculum_courses` and `course_prerequisites` (`curriculum_id` included).
-- `requirements` is new. The graduation audit needs the groups, and the catalog does not provide them yet.
-- The diagram has no elective rules. The bylaws state choices the requirement groups cannot express
-  (4 credits from three courses, choose 1, 6 credits plus two compulsory courses, any `NSCI`
-  course), so `elective_groups`, `elective_group_courses` and `elective_group_prefixes` carry them.
-- `students.name`, `curriculum_id` and `record_source` are empty at registration, because the
-  student only gives a username and a password. They fill in during onboarding.
-- `student_no` (the university number) is optional. Registration does not ask for it.
-- `verification_codes` comes from a second migration (`add verification codes`), owned by Hassan's registration work.
 
 ## Not covered yet
 

@@ -14,8 +14,8 @@ erDiagram
     curricula ||--o{ curriculum_courses : includes
     courses ||--o{ curriculum_courses : "listed in"
     requirements |o--o{ curriculum_courses : "counts toward"
-    courses ||--o{ course_prerequisites : "needs"
-    courses ||--o{ course_prerequisites : "is needed by"
+    curriculum_courses ||--o{ course_prerequisites : "needs"
+    curriculum_courses ||--o{ course_prerequisites : "is needed by"
     curricula |o--o{ students : "followed by"
     students ||--|| student_credentials : "logs in with"
     students ||--o{ enrollments : has
@@ -49,14 +49,15 @@ erDiagram
         int id PK
         string code
         string title
-        int credits
     }
     curriculum_courses {
         int curriculum_id PK, FK
         int course_id PK, FK
         int requirement_id FK "optional"
+        int credits
     }
     course_prerequisites {
+        int curriculum_id PK, FK
         int course_id PK, FK
         int prerequisite_id PK, FK
     }
@@ -114,9 +115,9 @@ erDiagram
 | `programs` | A major in a faculty, for example BSc Computer Science, with its total credits |
 | `curricula` | One version of a major's study plan (2023, 2024) and the date it took effect |
 | `requirements` | The groups a curriculum needs (Major core, Technical electives) and their minimum credits. The graduation audit counts these. |
-| `courses` | Every course: code, title, credit hours |
-| `curriculum_courses` | Which courses belong to which curriculum, and optionally which requirement group each counts toward |
-| `course_prerequisites` | "`course_id` needs `prerequisite_id` first" |
+| `courses` | Every course: code and title |
+| `curriculum_courses` | Which courses belong to which curriculum, with their credit hours and optionally which requirement group each counts toward |
+| `course_prerequisites` | Inside one curriculum, "`course_id` needs `prerequisite_id` first" |
 | `students` | One row per student, created at registration. The record fields fill in during onboarding. |
 | `student_credentials` | Login email and password hash, kept apart so `getStudentData` never reads a hash |
 | `verification_codes` | The pending 6-digit code for an email during registration or password reset, stored as a hash, with its expiry and wrong tries. Not linked to `students`, because it exists before the account does. |
@@ -133,8 +134,10 @@ erDiagram
 - A course appears once per curriculum, so it counts toward at most one requirement group.
 - A course may carry zero credit hours, because the bylaws list a few (Intensive English, remedial
   mathematics), but never a negative number.
+- Credit hours belong to the curriculum: ENGL 101 is 0 hours in AI 2019 and 3 in CS 2017.
 - A requirement group must belong to the same curriculum as the course it is attached to.
-- A course cannot be its own prerequisite.
+- A course cannot be its own prerequisite, and a prerequisite must be listed in the same
+  curriculum: the link's foreign keys make a pair from two curricula impossible to store.
 - Deleting a student deletes their login, record and chats. Deleting a chat deletes its messages.
 - A student's chat list is read newest first through the index on `(student_id, created_at)`.
 
@@ -142,7 +145,9 @@ erDiagram
 
 `backend/scripts/seed.py` loads one curriculum from a JSON file into the catalog tables: faculty,
 program, curriculum, requirement groups, courses and prerequisites. It inserts only what is
-missing, so running it twice changes nothing.
+missing, so running it twice changes nothing. Credit hours and prerequisite links are stored
+against the curriculum, so loading a second curriculum never reuses the first one's hours or
+prerequisite links.
 
 ```bash
 docker compose exec backend python -m scripts.seed
@@ -159,8 +164,11 @@ See [the script instructions](../backend/scripts/README.md) for commands and sha
 `docs/diagrams.md` shows `email` and `passwordHash` on `Student`. The user story (sub-task 4) asks for a
 separate credentials table, so they live in `student_credentials`. Other differences:
 
-- `Curriculum ↔ Course "includes"` is the table `curriculum_courses`. It also carries the optional
-  requirement group, which the diagram does not show.
+- `Curriculum ↔ Course "includes"` is the table `curriculum_courses`. It also carries the
+  requirement group and the credit hours, which the diagram does not show.
+- The diagram gives `Course` its `credits`, and links `Course` to `Course` for prerequisites.
+  Credit hours and both ends of a prerequisite link are per curriculum, so they live in
+  `curriculum_courses` and `course_prerequisites` (`curriculum_id` included).
 - `requirements` is new. The graduation audit needs the groups, and the catalog does not provide them yet.
 - `students.name`, `curriculum_id` and `record_source` are empty at registration, because the
   student only gives a username and a password. They fill in during onboarding.

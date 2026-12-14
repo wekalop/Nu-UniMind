@@ -1,0 +1,147 @@
+.card {
+  min-width: 0;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.card[open] {
+  background: var(--surface);
+  border-color: var(--sky);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: max(44px, var(--touch-target));
+  padding: 8px 12px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-sm);
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  background: var(--navy);
+  color: var(--surface);
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+}
+
+.title,
+.metadata {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.metadata {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.card[open] .title,
+.card[open] .metadata {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.chevron {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 4px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+
+.card[open] .chevron {
+  margin: 4px 4px 0;
+  transform: rotate(-135deg);
+}
+
+.excerpt {
+  margin: 0;
+  padding: 0 12px 12px 46px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 800px) {
+  .summary {
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .title,
+  .metadata {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .title {
+    font-size: 12px;
+  }
+
+  .metadata {
+    font-size: 11px;
+  }
+
+  .chevron {
+    margin-top: 6px;
+  }
+
+  .card[open] .chevron {
+    margin-top: 10px;
+  }
+
+  .excerpt {
+    padding: 0 10px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

@@ -507,7 +507,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string",
+              "type": "integer",
               "title": "Faculty Id"
             }
           }
@@ -578,7 +578,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string",
+              "type": "integer",
               "title": "Program Id"
             }
           },
@@ -640,6 +640,108 @@
         }
       }
     },
+    "/me": {
+      "get": {
+        "tags": [
+          "records"
+        ],
+        "summary": "Get Profile",
+        "operationId": "get_profile_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/me/profile": {
+      "put": {
+        "tags": [
+          "records"
+        ],
+        "summary": "Save Profile",
+        "operationId": "save_profile_me_profile_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Student ID linked to another account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/me/record": {
       "put": {
         "tags": [
@@ -678,8 +780,18 @@
               }
             }
           },
+          "404": {
+            "description": "Program or curriculum version not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request body",
+            "description": "Invalid body, a course outside the curriculum or listed twice",
             "content": {
               "application/json": {
                 "schema": {
@@ -724,7 +836,7 @@
                 "examples": {
                   "academic": {
                     "value": {
-                      "answer": "Mock answer: you can take this course next semester.",
+                      "answer": "Yes, if you pass MATH 251 this term. Machine Learning needs CSCI 211 [1] and MATH 251 [1], and your Spring load must stay within the credit limit [2].",
                       "sources": [
                         {
                           "title": "Mock bylaw",
@@ -732,6 +844,56 @@
                           "version": "2023",
                           "excerpt": "Mock excerpt from the bylaw.",
                           "document_id": "mock-bylaw-2023"
+                        },
+                        {
+                          "title": "Mock curriculum",
+                          "page": 4,
+                          "version": "2023"
+                        }
+                      ],
+                      "structured": {
+                        "verdict": "conditional",
+                        "checks": [
+                          {
+                            "status": "met",
+                            "text": "CSCI 211 Data Structures passed",
+                            "sources": [
+                              1
+                            ]
+                          },
+                          {
+                            "status": "pending",
+                            "text": "MATH 251 Probability, in progress",
+                            "sources": [
+                              1
+                            ]
+                          },
+                          {
+                            "status": "met",
+                            "text": "Spring load within the credit limit",
+                            "sources": [
+                              2
+                            ]
+                          }
+                        ],
+                        "next_step": "Keep MATH 251 on track, then add Machine Learning at registration.",
+                        "assumptions": "Assumes you pass MATH 251 and the Spring schedule holds."
+                      },
+                      "suggestions": [
+                        {
+                          "kind": "question",
+                          "label": "What if I fail MATH 251?",
+                          "question": "What if I fail MATH 251?"
+                        },
+                        {
+                          "kind": "question",
+                          "label": "Do I need it to graduate?",
+                          "question": "Is Machine Learning required to graduate?"
+                        },
+                        {
+                          "kind": "action",
+                          "label": "Open graduation audit",
+                          "target": "/academics/audit"
                         }
                       ]
                     }
@@ -745,9 +907,15 @@
                           "page": 1,
                           "version": "2023"
                         }
-                      ]
+                      ],
+                      "suggestions": []
                     }
                   }
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -951,10 +1119,345 @@
           }
         }
       }
+    },
+    "/admin/login": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Login",
+        "operationId": "login_admin_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong username or password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/students": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Students",
+        "operationId": "list_students_admin_students_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminStudent"
+                  },
+                  "type": "array",
+                  "title": "Response List Students Admin Students Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not the admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Create Student",
+        "operationId": "create_student_admin_students_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewStudent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStudent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not the admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Weak password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email or student ID already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/admin/students/{account_id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Delete Student",
+        "operationId": "delete_student_admin_students__account_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not the admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Student not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AdminLoginRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "AdminLoginRequest"
+      },
+      "AdminStudent": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "student_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student No"
+          },
+          "record_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Source"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "created_at"
+        ],
+        "title": "AdminStudent",
+        "description": "A student account. Name, ID and record source stay empty until the student adds them."
+      },
       "ChatRequest": {
         "properties": {
           "mode": {
@@ -969,6 +1472,11 @@
             "type": "string",
             "minLength": 1,
             "title": "Question"
+          },
+          "stream": {
+            "type": "boolean",
+            "title": "Stream",
+            "default": false
           }
         },
         "type": "object",
@@ -990,6 +1498,24 @@
             },
             "type": "array",
             "title": "Sources"
+          },
+          "structured": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StructuredAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "type": "array",
+            "title": "Suggestions",
+            "default": []
           }
         },
         "type": "object",
@@ -997,7 +1523,40 @@
           "answer",
           "sources"
         ],
-        "title": "ChatResponse"
+        "title": "ChatResponse",
+        "description": "`structured` is null for Docs answers, greetings and answers that are not a decision."
+      },
+      "Check": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "met",
+              "pending",
+              "missing"
+            ],
+            "title": "Status"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "sources": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "text"
+        ],
+        "title": "Check",
+        "description": "`met` and `missing` only when the student's record shows it; otherwise `pending`."
       },
       "ConversationDetail": {
         "properties": {
@@ -1125,6 +1684,25 @@
           "credits": {
             "type": "integer",
             "title": "Credits"
+          },
+          "requirement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requirement"
+          },
+          "prerequisites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Prerequisites",
+            "default": []
           }
         },
         "type": "object",
@@ -1133,7 +1711,8 @@
           "title",
           "credits"
         ],
-        "title": "Course"
+        "title": "Course",
+        "description": "A course of one curriculum, with the requirement group it counts toward."
       },
       "ErrorDetail": {
         "properties": {
@@ -1182,7 +1761,7 @@
       "Faculty": {
         "properties": {
           "id": {
-            "type": "string",
+            "type": "integer",
             "title": "Id"
           },
           "name": {
@@ -1312,15 +1891,179 @@
         ],
         "title": "Message"
       },
+      "NewStudent": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[A-Za-z0-9._]+@nu\\.edu\\.eg$",
+            "title": "Email",
+            "examples": [
+              "h.medhat2446@nu.edu.eg"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 2,
+            "title": "Name",
+            "examples": [
+              "Hassan Medhat"
+            ]
+          },
+          "student_no": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4,12}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student No",
+            "description": "The university ID number, digits only. Optional.",
+            "examples": [
+              "221002446"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 8,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "name",
+          "password"
+        ],
+        "title": "NewStudent",
+        "description": "A new student account. The email must be a university address."
+      },
+      "Profile": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "student_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student No"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program",
+            "examples": [
+              "BSc Artificial Intelligence"
+            ]
+          },
+          "curriculum_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curriculum Version",
+            "examples": [
+              "2019"
+            ]
+          },
+          "record_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "self",
+                  "sample"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "Profile",
+        "description": "Name and ID stay empty until the student adds them. `program`, `curriculum_version`\nand `record_source` stay empty until onboarding saves a record."
+      },
+      "ProfileIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 2,
+            "title": "Name",
+            "examples": [
+              "Hassan Medhat"
+            ]
+          },
+          "student_no": {
+            "type": "string",
+            "pattern": "^\\d{4,12}$",
+            "title": "Student No",
+            "description": "The university ID number, digits only.",
+            "examples": [
+              "221002446"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "student_no"
+        ],
+        "title": "ProfileIn",
+        "description": "What the student fills in right after registering."
+      },
       "Program": {
         "properties": {
           "id": {
-            "type": "string",
+            "type": "integer",
             "title": "Id"
           },
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "total_credits": {
+            "type": "integer",
+            "title": "Total Credits"
           },
           "curriculum_versions": {
             "items": {
@@ -1334,9 +2077,11 @@
         "required": [
           "id",
           "name",
+          "total_credits",
           "curriculum_versions"
         ],
-        "title": "Program"
+        "title": "Program",
+        "description": "A major and the curriculum versions a student can follow."
       },
       "ReadyResponse": {
         "properties": {
@@ -1360,10 +2105,15 @@
         "properties": {
           "code": {
             "type": "string",
-            "title": "Code"
+            "maxLength": 30,
+            "title": "Code",
+            "examples": [
+              "CSAI 201"
+            ]
           },
           "term": {
             "type": "string",
+            "pattern": "^(Fall|Spring|Summer) \\d{4}$",
             "title": "Term",
             "examples": [
               "Fall 2025"
@@ -1372,16 +2122,30 @@
           "status": {
             "type": "string",
             "enum": [
-              "passed",
-              "failed",
-              "in_progress"
+              "completed",
+              "in_progress",
+              "withdrawn"
             ],
             "title": "Status"
           },
           "grade": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "A",
+                  "A-",
+                  "B+",
+                  "B",
+                  "B-",
+                  "C+",
+                  "C",
+                  "C-",
+                  "D+",
+                  "D",
+                  "F",
+                  "P"
+                ]
               },
               {
                 "type": "null"
@@ -1399,7 +2163,8 @@
           "term",
           "status"
         ],
-        "title": "RecordCourse"
+        "title": "RecordCourse",
+        "description": "One course the student took or is taking. A completed course needs its grade."
       },
       "RequestCodeRequest": {
         "properties": {
@@ -1537,26 +2302,73 @@
         "title": "Source",
         "description": "A document passage an answer is based on. Same shape as in conversation history."
       },
+      "StructuredAnswer": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "conditional",
+              "not_found"
+            ],
+            "title": "Verdict"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array",
+            "title": "Checks",
+            "default": []
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step"
+          },
+          "assumptions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assumptions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict"
+        ],
+        "title": "StructuredAnswer",
+        "description": "Restates the answer text; it adds no facts. Source numbers match `sources`."
+      },
       "StudentRecord": {
         "properties": {
           "faculty_id": {
-            "type": "string",
+            "type": "integer",
             "title": "Faculty Id"
           },
           "program_id": {
-            "type": "string",
+            "type": "integer",
             "title": "Program Id"
           },
           "curriculum_version": {
             "type": "string",
-            "title": "Curriculum Version"
-          },
-          "courses": {
-            "items": {
-              "$ref": "#/components/schemas/RecordCourse"
-            },
-            "type": "array",
-            "title": "Courses"
+            "maxLength": 20,
+            "title": "Curriculum Version",
+            "examples": [
+              "2019"
+            ]
           },
           "source": {
             "type": "string",
@@ -1564,38 +2376,15 @@
               "self",
               "sample"
             ],
-            "title": "Source"
-          }
-        },
-        "type": "object",
-        "required": [
-          "faculty_id",
-          "program_id",
-          "curriculum_version",
-          "courses",
-          "source"
-        ],
-        "title": "StudentRecord"
-      },
-      "StudentRecordIn": {
-        "properties": {
-          "faculty_id": {
-            "type": "string",
-            "title": "Faculty Id"
-          },
-          "program_id": {
-            "type": "string",
-            "title": "Program Id"
-          },
-          "curriculum_version": {
-            "type": "string",
-            "title": "Curriculum Version"
+            "title": "Source",
+            "default": "self"
           },
           "courses": {
             "items": {
               "$ref": "#/components/schemas/RecordCourse"
             },
             "type": "array",
+            "maxItems": 200,
             "title": "Courses"
           }
         },
@@ -1606,7 +2395,99 @@
           "curriculum_version",
           "courses"
         ],
-        "title": "StudentRecordIn"
+        "title": "StudentRecord",
+        "description": "The record as saved."
+      },
+      "StudentRecordIn": {
+        "properties": {
+          "faculty_id": {
+            "type": "integer",
+            "title": "Faculty Id"
+          },
+          "program_id": {
+            "type": "integer",
+            "title": "Program Id"
+          },
+          "curriculum_version": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Curriculum Version",
+            "examples": [
+              "2019"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "self",
+              "sample"
+            ],
+            "title": "Source",
+            "default": "self"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCourse"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Courses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "faculty_id",
+          "program_id",
+          "curriculum_version",
+          "courses"
+        ],
+        "title": "StudentRecordIn",
+        "description": "The record from onboarding. `sample` marks a sample record instead of the student's own."
+      },
+      "Suggestion": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "question",
+              "action"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "Suggestion",
+        "description": "`question` is set for kind `question`; `target` (an app path) for kind `action`."
       },
       "ValidationError": {
         "properties": {

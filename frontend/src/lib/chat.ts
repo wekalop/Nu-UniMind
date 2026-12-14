@@ -8,15 +8,17 @@ export type ChatRequest = components["schemas"]["ChatRequest"];
 export type Source = components["schemas"]["Source"];
 export type ChatResponse = components["schemas"]["ChatResponse"];
 
-// POST /chat: send a question to the selected assistant.
+// POST /chat: send a question to the selected assistant, optionally continuing a saved chat.
 export async function sendChat(
   mode: ChatMode,
   question: string,
+  conversationId?: number,
 ): Promise<ChatResponse> {
   const body: ChatRequest = {
     mode,
     question,
     stream: false,
+    ...(conversationId !== undefined ? { conversation_id: conversationId } : {}),
   };
 
   return apiFetch<ChatResponse>("/chat", {
@@ -30,10 +32,17 @@ export async function streamChat(
   question: string,
   onDelta: (text: string) => void,
   signal?: AbortSignal,
+  conversationId?: number,
 ): Promise<ChatResponse> {
+  const body: ChatRequest = {
+    mode,
+    question,
+    stream: true,
+    ...(conversationId !== undefined ? { conversation_id: conversationId } : {}),
+  };
   const response = await apiRequest("/chat", {
     method: "POST",
-    body: JSON.stringify({ mode, question, stream: true } satisfies ChatRequest),
+    body: JSON.stringify(body),
     signal,
   });
   if (

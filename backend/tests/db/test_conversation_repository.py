@@ -121,3 +121,46 @@ def test_add_message_rejects_foreign_conversation(db) -> None:
         ConversationRepository.add_message(
             other.id, convo["id"], role="user", content="steal", session=db
         )
+
+
+def test_rename_updates_title_without_changing_updated_at(db) -> None:
+    student = _student(db)
+    convo = ConversationRepository.create_conversation(
+        student.id, mode="academic", title="Old title", session=db
+    )
+    ConversationRepository.add_message(
+        student.id, convo["id"], role="user", content="Question", session=db
+    )
+    before = ConversationRepository.get_conversation(student.id, convo["id"], session=db)
+
+    renamed = ConversationRepository.rename_conversation(
+        student.id, convo["id"], "New title", session=db
+    )
+
+    assert renamed["title"] == "New title"
+    assert renamed["updated_at"] == before["updated_at"]
+    assert renamed["message_count"] == 1
+    assert (
+        ConversationRepository.get_conversation(student.id, convo["id"], session=db)["title"]
+        == "New title"
+    )
+
+    with pytest.raises(NotFoundError):
+        ConversationRepository.rename_conversation(student.id, 999999999, "Missing", session=db)
+
+
+def test_delete_removes_conversation_and_hides_it(db) -> None:
+    student = _student(db)
+    convo = ConversationRepository.create_conversation(
+        student.id, mode="docs", title="Delete me", session=db
+    )
+    ConversationRepository.add_message(
+        student.id, convo["id"], role="user", content="Question", session=db
+    )
+
+    ConversationRepository.delete_conversation(student.id, convo["id"], session=db)
+
+    with pytest.raises(NotFoundError):
+        ConversationRepository.get_conversation(student.id, convo["id"], session=db)
+    with pytest.raises(NotFoundError):
+        ConversationRepository.delete_conversation(student.id, convo["id"], session=db)

@@ -20,6 +20,7 @@ type LoadState = "loading" | "ready" | "error";
 type HistoryListProps = {
   activeConversationId: number | null;
   onOpenConversation: (conversationId: number) => void;
+  refreshKey?: number;
 };
 
 function describeError(error: unknown): string {
@@ -33,6 +34,7 @@ function describeError(error: unknown): string {
 export default function HistoryList({
   activeConversationId,
   onOpenConversation,
+  refreshKey = 0,
 }: HistoryListProps) {
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [state, setState] = useState<LoadState>("loading");
@@ -56,7 +58,7 @@ export default function HistoryList({
       });
 
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, refreshKey]);
 
   function handleRetry() {
     setState("loading");

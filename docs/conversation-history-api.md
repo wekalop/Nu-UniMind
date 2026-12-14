@@ -1,7 +1,7 @@
 # Conversation History API
 
 **Owner:** Abdalla · **Reviewers:** Hassan (API contract, auth) and Omar (frontend)
-**Status:** Draft for review - subtasks 1, 2, 3, 4, 5, 7 and 8 of the Conversation History and API Client story.
+**Status:** Implemented - subtasks 1-10 of the Conversation History and API Client story.
 
 ## 1. Purpose and scope
 
@@ -24,10 +24,8 @@ the contract those subtasks build on.
 - A conversation belongs to exactly one student. Opening another student's conversation returns
   **404 Not Found**, not 403, so the API does not reveal that the conversation exists.
 - Missing, invalid or expired tokens return **401 Unauthorized**.
-
-> Current implementation note: the module keeps a fixed dataset in `service.py` until Marwa's
-> PostgreSQL conversation repository lands. Authentication already uses Hassan's verified JWT.
-> See section 9.
+- History reads and writes use the `conversations` and `messages` tables through
+  `ConversationRepository`; the token's student id scopes every query.
 
 ## 3. Routes
 
@@ -159,8 +157,47 @@ saved:
 - a longer question is cut at a word boundary and ends with `…`;
 - a blank question becomes `New chat`.
 
-`title_from_question` in `service.py` owns this rule. `POST /chat` will call it when saving messages
-lands (Marwa's conversation repository). A manual rename replaces the generated title.
+`title_from_question` in `service.py` owns this rule. `POST /chat` calls it when it saves the first
+question. A manual rename replaces the generated title.
+
+### Saving chats from `POST /chat`
+
+`POST /chat` saves the question and the completed answer to the signed-in student's history:
+
+- omit `conversation_id` to start a new conversation. Its title comes from the first question;
+- send `conversation_id` to append a follow-up to a saved conversation;
+- a conversation owned by another student returns 404;
+- sending the other assistant's mode for an existing conversation returns 409;
+- only a successfully completed answer is saved; a search or LLM failure saves nothing.
+
+**Request**
+
+```json
+{
+  "mode": "academic",
+  "question": "Can I take Machine Learning next semester?",
+  "stream": true,
+  "conversation_id": 101
+}
+```
+
+`conversation_id` is optional. The same field is accepted for streamed and non-streamed requests.
+
+**Response**
+
+The JSON response and the streamed `done` event both include the saved conversation:
+
+```json
+{
+  "answer": "Yes, if you pass MATH 251 this term.",
+  "sources": [],
+  "conversation_id": 101,
+  "conversation_title": "Can I take Machine Learning next semester?"
+}
+```
+
+The frontend keeps that id, appends later questions to the same conversation, refreshes the history
+sidebar after a successful send, and shows the saved conversation title in the chat header.
 
 ## 4. Source format
 
@@ -204,6 +241,7 @@ All failures use the project error format:
 |---|---|
 | 401 | Missing, invalid or expired token. |
 | 404 | Conversation does not exist, or belongs to another student. |
+| 409 | `POST /chat` continues a conversation with the other assistant's mode. |
 | 422 | Invalid `mode`, `limit`, `offset`, `conversation_id` or `title`. |
 | 500 | Unexpected server error. |
 
@@ -228,44 +266,42 @@ All failures use the project error format:
 
 | Dependency | Owner | Needed for |
 |---|---|---|
-| `conversations` and `messages` tables, with `sources` JSON | Marwa | Replace the fixed data in `service.py`. |
-| `conversations.student_id` index and `ON DELETE CASCADE` on messages | Marwa | Correct ownership queries and clean deletes. |
-| `get_current_student_id` from the verified JWT | Hassan | Done: history uses the real token dependency. |
-| Source shape shared with `/chat` | Hassan | History reuses `app.assistant.chat.schemas.Source`. |
-| Generated OpenAPI types | Abdalla | `frontend/src/lib/api-schema.ts`, checked by `npm run api:check`. |
-| Sidebar and source-card components | Omar | Consume the routes in this document. |
+| `conversations` and `messages` tables, with `sources` JSON | Marwa | Done: `ConversationRepository` reads and writes them. |
+| `conversations.student_id` index and `ON DELETE CASCADE` on messages | Marwa | Done: ownership queries and clean deletes. |
+| `get_current_student_id` from the verified JWT | Hassan | Done: every history and chat request uses it. |
+| Source shape shared with `/chat` | Hassan | Done: history reuses `app.assistant.chat.schemas.Source`. |
+| Chat persistence | Abdalla | Done: `POST /chat` saves both messages and returns the conversation id. |
+| Generated OpenAPI types | Abdalla | Done: `frontend/src/lib/api-schema.ts`, checked by `npm run api:check`. |
+| Sidebar and source-card components | Omar | Done: they consume the routes in this document. |
 
 ## 9. Current implementation status
 
-This slice is contract-complete but storage-stubbed, and follows staging's module contract:
+All subtasks are implemented and connected end to end:
 
-- `backend/app/conversations/service.py` holds the fixed dataset and the history logic. It is plain
-  Python with no FastAPI imports, like `catalog/service.py` and `records/service.py`.
-- `router.py` uses the shared `app.auth.dependencies.get_current_student_id` dependency, which now
-  reads Hassan's verified JWT. The fixed `STU-001` / `STU-002` data is only reachable by tests until
-  the PostgreSQL repository lands.
-- `schemas.py` reuses `Mode` and `Source` from `app.assistant.chat.schemas`, so a source card has the
-  same shape in live chat and history.
-- Tests cover ownership, ordering, pagination, mode filtering, empty history, messages, sources,
-  title generation, rename validation and delete.
-- Rename and delete mutate the fixed dataset, so a change lasts until the process restarts.
-- `docs/openapi.json` is regenerated, so the contract test includes all four history routes.
-- `frontend/src/lib/api-schema.ts` is generated from `docs/openapi.json` with `npm run api:generate`.
-- `frontend/src/lib/history.ts` is the typed history client: `listConversations`, `getConversation`,
-  `renameConversation` and `deleteConversation`, reusing the shared API helpers for authentication
-  and errors.
-- `npm run api:check` regenerates the schema in memory and fails when the committed client drifts
-  from the contract. CI runs it before lint and typecheck.
-- `frontend/src/features/chat/HistoryList.tsx` renders the sidebar list from `listConversations`,
-  with the mode label and loading, empty and error states. Rows are buttons; the open conversation
-  is highlighted.
-- `frontend/src/app/chat/page.tsx` loads the selected conversation with `getConversation`, maps its
-  messages and source cards into the existing message list, and uses the conversation mode for the
-  assistant label. **New chat** clears the screen. Sending a question while a saved conversation is
-  open starts a new chat, because `POST /chat` does not save messages yet.
-
-When the PostgreSQL conversation repository lands, only `service.py` changes: the router, schemas
-and tests stay the same.
+- `backend/app/conversations/service.py` is plain Python with no FastAPI imports. It converts
+  repository data into the response schemas and owns `title_from_question`.
+- `backend/app/db/conversation_repository.py` has create, add-message, list, get, rename and delete
+  functions. Every query is scoped by the token's student id; a missing or foreign conversation is
+  reported as 404.
+- `backend/app/conversations/router.py` injects the verified student id and `get_db`, so history is
+  persisted in PostgreSQL rather than held in a process-local mock.
+- `backend/app/assistant/chat/service.py` saves the user question and completed assistant answer
+  together. It creates a conversation with the generated title or appends to the optional
+  `conversation_id`, and the response carries `conversation_id` and `conversation_title`.
+- `schemas.py` reuses `Mode` and `Source` from `app.assistant.chat.schemas`, so live chat and history
+  cannot drift.
+- Backend tests use the PostgreSQL `db` fixture and cover create, list, open, ordering, pagination,
+  mode filtering, empty history, ownership, sources, title generation, rename, delete, chat saving,
+  streaming persistence, continuation, mode mismatch and unauthorized access.
+- `docs/openapi.json` is regenerated and includes the four history routes plus the chat request and
+  response fields. The contract test fails when the generated client drifts.
+- `frontend/src/lib/history.ts` and `frontend/src/lib/chat.ts` are the typed clients. The chat client
+  sends `conversation_id` when continuing a saved conversation.
+- `frontend/src/features/chat/HistoryList.tsx` renders loading, empty and error states with retry.
+  It refetches after a successful send so a new or continued conversation updates in the sidebar.
+- `frontend/src/app/chat/page.tsx` loads a saved conversation, appends follow-up questions to it,
+  keeps the saved title, maps source cards into the message list, and offers a retry when opening a
+  conversation fails. **New chat** clears the screen.
 
 ## 10. Acceptance criteria mapping
 
@@ -273,58 +309,67 @@ and tests stay the same.
 |---|---|
 | List only the student's conversations, newest first, with mode | `GET /conversations`, ownership test |
 | Open a conversation with messages and sources | `GET /conversations/{id}`, detail test |
-| A student cannot open another student's conversation | 404 test with two tokens |
+| A student cannot open or continue another student's conversation | 404 tests with two tokens |
 | Empty history returns an empty list | empty-student test |
 | Missing/invalid token is rejected | 401 tests |
 | Source cards carry title, page, version and excerpt | source fields + detail test |
-| Title comes from the first question | `title_from_question` + unit tests |
+| Title comes from the first question | `title_from_question` + chat persistence test |
 | A student can rename their own conversation | `PATCH`, detail/list assertions |
-| A student can delete their own conversation | `DELETE` 204, 404 after delete |
+| A student can delete their own conversation and its messages | `DELETE` 204, 404 after delete, cascade test |
 | Rename/delete of another student's conversation is not found | ownership tests |
 | Blank or over-long titles are rejected | 422 tests |
+| Chat saves the question and answer | `POST /chat` integration test |
+| Chat continues an existing conversation | optional `conversation_id` + continuation test |
 | Typed client matches the contract | generated `api-schema.ts` + `npm run api:check` |
-| Sidebar lists conversations with a mode label | `frontend/src/features/chat/HistoryList.tsx` |
-| Reopening a conversation shows its messages and source cards | `getConversation` + `frontend/src/app/chat/page.tsx` |
+| Sidebar lists conversations with a mode label and refreshes | `HistoryList` + `refreshKey` |
+| Reopening a conversation shows its messages and source cards | `getConversation` + `chat/page.tsx` |
 | A student can start a new chat | **New chat** button and `handleNewChat` |
 | Selecting a sidebar row opens that conversation | `HistoryList` row buttons + active highlight |
+| Open failures show a clear message and retry | `openRetryId` + **Try again** button |
 
 ## 11. Manual check
 
-Sign in first and put the returned access token in `TOKEN`:
+Sign in first and put the returned access token in `TOKEN`. The first chat creates a real history
+row; copy its `conversation_id` from the response into `CONVERSATION_ID`:
 
 ```bash
 TOKEN="<access token from POST /auth/login>"
 
+curl -X POST http://localhost:8000/chat \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"mode": "docs", "question": "How do I request an official transcript?"}'
+
+CONVERSATION_ID=<conversation_id from the response>
+
 curl http://localhost:8000/conversations \
   -H "Authorization: Bearer $TOKEN"
 
-curl http://localhost:8000/conversations/101 \
+curl http://localhost:8000/conversations/$CONVERSATION_ID \
   -H "Authorization: Bearer $TOKEN"
 
-curl -X PATCH http://localhost:8000/conversations/101 \
+curl -X PATCH http://localhost:8000/conversations/$CONVERSATION_ID \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"title": "Prerequisites for CSCI 305"}'
+  -d '{"title": "Transcript request steps"}'
 
-curl -i -X DELETE http://localhost:8000/conversations/103 \
+curl -X POST http://localhost:8000/chat \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d "{\"mode\": \"docs\", \"question\": \"What does it cost?\", \"conversation_id\": $CONVERSATION_ID}"
+
+curl -i -X DELETE http://localhost:8000/conversations/$CONVERSATION_ID \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-The history service still uses fixed `STU-001` / `STU-002` data, so a real account gets an empty
-list and `/conversations/101` returns 404 until the PostgreSQL repository lands. The tests use mock
-tokens to exercise the populated behavior. Rename and delete last until the API process restarts.
-
 In the web app, after signing in:
 
-1. Select a conversation under **Recent chats**. Its messages and source cards replace the chat,
-   and the row is highlighted.
-2. Select another conversation. The message list and assistant label follow the selected mode.
-3. Choose **New chat** in the header. The conversation clears.
-4. With a saved conversation open, send a question. UniMind starts a new chat instead of appending
-   to the saved one, because `POST /chat` does not save messages yet.
-
-The first two steps need populated history, which still requires the PostgreSQL conversation
-repository or the fixed mock tokens used by tests.
+1. Ask a question. The new conversation appears under **Recent chats** with a generated title.
+2. Select another conversation. Its messages and source cards load, and the row is highlighted.
+3. Send a follow-up while a saved conversation is open. The answer is appended and saved, and the
+   conversation moves to the top of the sidebar.
+4. Choose **New chat** in the header. The conversation clears.
+5. Stop the API or go offline and select a saved row. A clear error appears with **Try again**.
 
 Check the generated client too:
 

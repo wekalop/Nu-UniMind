@@ -930,6 +930,26 @@
               }
             }
           },
+          "404": {
+            "description": "Conversation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conversation belongs to the other assistant mode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Invalid request body",
             "content": {
@@ -1612,6 +1632,18 @@
             "type": "boolean",
             "title": "Stream",
             "default": false
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
           }
         },
         "type": "object",
@@ -1651,6 +1683,28 @@
             "type": "array",
             "title": "Suggestions",
             "default": []
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "conversation_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Title"
           }
         },
         "type": "object",
@@ -1659,7 +1713,7 @@
           "sources"
         ],
         "title": "ChatResponse",
-        "description": "`structured` is null for Docs answers, greetings and answers that are not a decision."
+        "description": "`structured` is null for Docs answers, greetings and answers that are not a decision.\n\n`conversation_id` and `conversation_title` identify the saved chat; they are null only\nfor the mock examples in the OpenAPI docs."
       },
       "Check": {
         "properties": {

@@ -6,6 +6,8 @@ Plain Python, no FastAPI imports, callable from tests and other modules.
 import json
 from collections.abc import Iterator
 
+from sqlalchemy.orm import Session
+
 from app.assistant.chat.schemas import (
     ChatRequest,
     ChatResponse,
@@ -16,8 +18,10 @@ from app.assistant.chat.schemas import (
     Suggestion,
 )
 from app.assistant.rag import pipeline
+from app.conversations.service import title_from_question
 from app.core.errors import AppError
 from app.core.logging import request_id_var
+from app.db.conversation_repository import ConversationDetailData, ConversationRepository
 
 # Sample answers shown in the API docs (docs/openapi.json). Real answers come from the pipeline.
 EXAMPLE_ANSWERS: dict[Mode, ChatResponse] = {
@@ -67,13 +71,95 @@ EXAMPLE_ANSWERS: dict[Mode, ChatResponse] = {
 }
 
 
+# Load the saved conversation a request continues, enforcing ownership and mode before the
+# pipeline runs. Returns None when the request starts a new conversation.
+def resolve_conversation(
+    request: ChatRequest,
+    student_id: str,
+    db: Session,
+) -> ConversationDetailData | None:
+    if request.conversation_id is None:
+        return None
+    conversation = ConversationRepository.get_conversation(
+        student_id,
+        request.conversation_id,
+        session=db,
+    )
+    if conversation["mode"] != request.mode:
+        raise AppError(
+            "Conversation mode does not match the selected assistant.",
+            code="conversation_mode_mismatch",
+            status_code=409,
+        )
+    return conversation
+
+
+# Save one completed question and answer, creating the conversation on the first turn or
+# appending to the requested saved conversation. Ownership comes from the token's student id.
+def _save_turn(
+    db: Session,
+    student_id: str,
+    request: ChatRequest,
+    response: ChatResponse,
+    resolved: ConversationDetailData | None = None,
+) -> ChatResponse:
+    try:
+        if request.conversation_id is None:
+            conversation = ConversationRepository.create_conversation(
+                student_id,
+                mode=request.mode,
+                title=title_from_question(request.question),
+                session=db,
+            )
+        elif resolved is not None:
+            conversation = resolved
+        else:
+            resolved_conversation = resolve_conversation(request, student_id, db)
+            assert resolved_conversation is not None
+            conversation = resolved_conversation
+
+        ConversationRepository.add_message(
+            student_id,
+            conversation["id"],
+            role="user",
+            content=request.question,
+            session=db,
+        )
+        ConversationRepository.add_message(
+            student_id,
+            conversation["id"],
+            role="assistant",
+            content=response.answer,
+            sources=[source.model_dump() for source in response.sources],
+            session=db,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return response.model_copy(
+        update={
+            "conversation_id": conversation["id"],
+            "conversation_title": conversation["title"],
+        }
+    )
+
+
 # Answer one question through the RAG pipeline for the chosen assistant.
-def answer(request: ChatRequest) -> ChatResponse:
-    return pipeline.answer(request.question, request.mode)
+def answer(request: ChatRequest, student_id: str, db: Session) -> ChatResponse:
+    resolved = resolve_conversation(request, student_id, db)
+    response = pipeline.answer(request.question, request.mode)
+    return _save_turn(db, student_id, request, response, resolved)
 
 
 # Stream one answer as server-sent events: `delta` text, then `done` or `error`.
-def stream(request: ChatRequest) -> Iterator[str]:
+def stream(
+    request: ChatRequest,
+    student_id: str,
+    db: Session,
+    resolved: ConversationDetailData | None = None,
+) -> Iterator[str]:
     # One server-sent event with a JSON body.
     def event(name: str, data: dict) -> str:
         return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
@@ -81,9 +167,10 @@ def stream(request: ChatRequest) -> Iterator[str]:
     try:
         for item in pipeline.stream(request.question, request.mode):
             if isinstance(item, ChatResponse):
-                yield event("done", item.model_dump())
-            else:
-                yield event("delta", {"text": item})
+                saved = _save_turn(db, student_id, request, item, resolved)
+                yield event("done", saved.model_dump())
+                return
+            yield event("delta", {"text": item})
     except AppError as error:
         yield event(
             "error",

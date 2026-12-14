@@ -9,6 +9,9 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from app.auth.service import create_access_token
+from app.db.models import Conversation, Student
+from app.db.session import get_db
+from app.main import create_app
 
 # Routes anyone may call without signing in.
 PUBLIC_ROUTES = {
@@ -65,10 +68,20 @@ def test_no_endpoint_takes_a_student_id_from_the_request(client: TestClient) -> 
 
 
 # Student A's token cannot open student B's conversation; it looks like it does not exist.
-def test_a_student_cannot_open_another_students_conversation(client: TestClient) -> None:
-    owner = {"Authorization": f"Bearer {create_access_token('STU-002')}"}
-    other = {"Authorization": f"Bearer {create_access_token('STU-001')}"}
-    conversation_id = client.get("/conversations", headers=owner).json()["conversations"][0]["id"]
+def test_a_student_cannot_open_another_students_conversation(db) -> None:
+    owner = Student(name="Owner")
+    other = Student(name="Other")
+    db.add_all([owner, other])
+    db.flush()
+    conversation = Conversation(student_id=owner.id, mode="academic", title="Private")
+    db.add(conversation)
+    db.commit()
 
-    assert client.get(f"/conversations/{conversation_id}", headers=owner).status_code == 200
-    assert client.get(f"/conversations/{conversation_id}", headers=other).status_code == 404
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: db
+    client = TestClient(app)
+    owner_headers = {"Authorization": f"Bearer {create_access_token(owner.id)}"}
+    other_headers = {"Authorization": f"Bearer {create_access_token(other.id)}"}
+
+    assert client.get(f"/conversations/{conversation.id}", headers=owner_headers).status_code == 200
+    assert client.get(f"/conversations/{conversation.id}", headers=other_headers).status_code == 404

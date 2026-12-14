@@ -71,6 +71,8 @@ export default function ChatPage() {
     useState<ActiveConversation | null>(null);
 
   const [error, setError] = useState("");
+  const [openRetryId, setOpenRetryId] = useState<number | null>(null);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [profile, setProfile] = useState<Profile | null>(null);
 
   const requestInProgress = useRef(false);
@@ -135,6 +137,7 @@ export default function ChatPage() {
     setActiveConversation(null);
     setMessages([]);
     setError("");
+    setOpenRetryId(null);
   }
 
   function handleAssistantChange(nextMode: ChatMode) {
@@ -163,6 +166,7 @@ export default function ChatPage() {
 
     setIsSending(false);
     setError("");
+    setOpenRetryId(null);
     setIsLoadingConversation(true);
 
     const controller = new AbortController();
@@ -204,6 +208,7 @@ export default function ChatPage() {
           setError(
             "This conversation could not be found. It may have been deleted.",
           );
+          setOpenRetryId(conversationId);
 
           return;
         }
@@ -213,6 +218,7 @@ export default function ChatPage() {
         setError(
           "Unable to connect to UniMind. Please check your internet connection and try again.",
         );
+        setOpenRetryId(conversationId);
 
         return;
       }
@@ -220,6 +226,7 @@ export default function ChatPage() {
       setError(
         "Unable to open this conversation. Please try again.",
       );
+      setOpenRetryId(conversationId);
     } finally {
       if (historyRequest.current === controller) {
         historyRequest.current = null;
@@ -245,6 +252,10 @@ export default function ChatPage() {
 
     setIsSending(true);
     setError("");
+    setOpenRetryId(null);
+
+    const conversationId = activeConversation?.id;
+    const existingTitle = activeConversation?.title ?? null;
 
     const userMessage: ChatMessage = {
       id: crypto.randomUUID(),
@@ -252,15 +263,10 @@ export default function ChatPage() {
       content: trimmedQuestion,
     };
 
-    if (activeConversation) {
-      setActiveConversation(null);
-      setMessages([userMessage]);
-    } else {
-      setMessages((previous) => [
-        ...previous,
-        userMessage,
-      ]);
-    }
+    setMessages((previous) => [
+      ...previous,
+      userMessage,
+    ]);
 
     const controller = new AbortController();
 
@@ -310,12 +316,27 @@ export default function ChatPage() {
           updateAssistant(draft);
         },
         controller.signal,
+        conversationId,
       );
 
       updateAssistant(
         response.answer,
         response.sources,
       );
+
+      if (response.conversation_id != null) {
+        setActiveConversation({
+          id: response.conversation_id,
+          title:
+            response.conversation_title ??
+            existingTitle ??
+            "New chat",
+          mode,
+        });
+        setHistoryRefreshKey(
+          (current) => current + 1,
+        );
+      }
     } catch (error) {
       if (
         controller.signal.aborted ||
@@ -332,6 +353,22 @@ export default function ChatPage() {
 
       if (error instanceof ApiError) {
         if (error.status === 401) {
+          return;
+        }
+
+        if (error.status === 404) {
+          setError(
+            "This saved conversation is no longer available. Start a new chat to continue.",
+          );
+
+          return;
+        }
+
+        if (error.status === 409) {
+          setError(
+            "This conversation belongs to a different assistant. Start a new chat to continue.",
+          );
+
           return;
         }
 
@@ -390,6 +427,7 @@ export default function ChatPage() {
         activeConversationId={
           activeConversation?.id ?? null
         }
+        historyRefreshKey={historyRefreshKey}
         studentId={studentId}
         name={profile?.name ?? null}
         studentNo={profile?.student_no ?? null}
@@ -463,18 +501,35 @@ export default function ChatPage() {
             <div className={styles.composerArea}>
               {activeConversation && (
                 <p className={styles.historyNotice}>
-                  You are viewing a saved conversation.
-                  Sending a question starts a new chat.
+                  Continuing a saved conversation. New
+                  messages are saved to it.
                 </p>
               )}
 
               {error && (
-                <p
+                <div
                   className={styles.error}
                   role="alert"
                 >
-                  {error}
-                </p>
+                  <p>{error}</p>
+                  {openRetryId !== null && (
+                    <button
+                      type="button"
+                      className={styles.retry}
+                      onClick={() =>
+                        handleOpenConversation(
+                          openRetryId,
+                        )
+                      }
+                      disabled={
+                        isLoadingConversation ||
+                        isSending
+                      }
+                    >
+                      Try again
+                    </button>
+                  )}
+                </div>
               )}
 
               <ChatInput

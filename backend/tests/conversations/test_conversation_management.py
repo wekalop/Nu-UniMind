@@ -1,13 +1,10 @@
 """Tests for title generation, rename and delete."""
 
 import pytest
-from fastapi.testclient import TestClient
+from sqlalchemy import func, select
 
-from app.auth.service import create_access_token
 from app.conversations.service import DEFAULT_TITLE, TITLE_MAX_LENGTH, title_from_question
-
-STUDENT = {"Authorization": f"Bearer {create_access_token('STU-001')}"}
-OTHER_STUDENT = {"Authorization": f"Bearer {create_access_token('STU-002')}"}
+from app.db.models import Message
 
 
 def test_title_uses_the_first_question() -> None:
@@ -44,108 +41,142 @@ def test_blank_question_gets_a_default_title() -> None:
     assert title_from_question("  \n\t ") == DEFAULT_TITLE
 
 
-def test_rename_updates_the_conversation(client: TestClient) -> None:
-    before = client.get("/conversations/101", headers=STUDENT).json()
+def test_rename_updates_the_conversation(history) -> None:
+    client = history["client"]
+    headers = history["headers"]
+    conversation_id = history["c1"].id
+
+    before = client.get(f"/conversations/{conversation_id}", headers=headers).json()
 
     response = client.patch(
-        "/conversations/101",
+        f"/conversations/{conversation_id}",
         json={"title": "  Prerequisites for CSCI 305  "},
-        headers=STUDENT,
+        headers=headers,
     )
 
     assert response.status_code == 200
     body = response.json()
-    assert body["id"] == 101
+    assert body["id"] == conversation_id
     assert body["title"] == "Prerequisites for CSCI 305"
     assert body["updated_at"] == before["updated_at"]
     assert body["message_count"] == 2
 
-    detail = client.get("/conversations/101", headers=STUDENT).json()
+    detail = client.get(f"/conversations/{conversation_id}", headers=headers).json()
     assert detail["title"] == "Prerequisites for CSCI 305"
 
-    listing = client.get("/conversations", headers=STUDENT).json()
+    listing = client.get("/conversations", headers=headers).json()
     titles = {
         conversation["id"]: conversation["title"] for conversation in listing["conversations"]
     }
-    assert titles[101] == "Prerequisites for CSCI 305"
+    assert titles[conversation_id] == "Prerequisites for CSCI 305"
 
 
-def test_rename_requires_token(client: TestClient) -> None:
-    response = client.patch("/conversations/101", json={"title": "A new title"})
+def test_rename_requires_token(history) -> None:
+    response = history["client"].patch(
+        f"/conversations/{history['c1'].id}", json={"title": "A new title"}
+    )
 
     assert response.status_code == 401
 
 
-def test_rename_of_another_students_conversation_is_not_found(client: TestClient) -> None:
-    response = client.patch(
-        "/conversations/101",
+def test_rename_of_another_students_conversation_is_not_found(history) -> None:
+    response = history["client"].patch(
+        f"/conversations/{history['c1'].id}",
         json={"title": "A new title"},
-        headers=OTHER_STUDENT,
+        headers=history["other_headers"],
     )
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"
 
 
-def test_rename_of_unknown_conversation_is_not_found(client: TestClient) -> None:
-    response = client.patch(
+def test_rename_of_unknown_conversation_is_not_found(history) -> None:
+    response = history["client"].patch(
         "/conversations/9999",
         json={"title": "A new title"},
-        headers=STUDENT,
+        headers=history["headers"],
     )
 
     assert response.status_code == 404
 
 
 @pytest.mark.parametrize("title", ["", "   ", "x" * 201])
-def test_rename_rejects_invalid_titles(client: TestClient, title: str) -> None:
-    response = client.patch("/conversations/101", json={"title": title}, headers=STUDENT)
+def test_rename_rejects_invalid_titles(history, title: str) -> None:
+    response = history["client"].patch(
+        f"/conversations/{history['c1'].id}",
+        json={"title": title},
+        headers=history["headers"],
+    )
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
 
 
-def test_rename_accepts_a_title_at_the_limit(client: TestClient) -> None:
+def test_rename_accepts_a_title_at_the_limit(history) -> None:
     title = "x" * 200
 
-    response = client.patch("/conversations/101", json={"title": title}, headers=STUDENT)
+    response = history["client"].patch(
+        f"/conversations/{history['c1'].id}",
+        json={"title": title},
+        headers=history["headers"],
+    )
 
     assert response.status_code == 200
     assert response.json()["title"] == title
 
 
-def test_delete_removes_the_conversation(client: TestClient) -> None:
-    response = client.delete("/conversations/103", headers=STUDENT)
+def test_delete_removes_the_conversation_and_its_messages(history) -> None:
+    client = history["client"]
+    headers = history["headers"]
+    conversation_id = history["c3"].id
+
+    response = client.delete(f"/conversations/{conversation_id}", headers=headers)
 
     assert response.status_code == 204
     assert response.content == b""
-    assert client.get("/conversations/103", headers=STUDENT).status_code == 404
+    assert client.get(f"/conversations/{conversation_id}", headers=headers).status_code == 404
 
-    listing = client.get("/conversations", headers=STUDENT).json()
-    assert [conversation["id"] for conversation in listing["conversations"]] == [101, 102]
+    listing = client.get("/conversations", headers=headers).json()
+    assert [conversation["id"] for conversation in listing["conversations"]] == [
+        history["c1"].id,
+        history["c2"].id,
+    ]
     assert listing["total"] == 2
+    left = history["db"].scalar(
+        select(func.count()).select_from(Message).where(Message.conversation_id == conversation_id)
+    )
+    assert left == 0
 
 
-def test_delete_requires_token(client: TestClient) -> None:
-    response = client.delete("/conversations/101")
+def test_delete_requires_token(history) -> None:
+    response = history["client"].delete(f"/conversations/{history['c1'].id}")
 
     assert response.status_code == 401
 
 
-def test_delete_of_another_students_conversation_is_not_found(client: TestClient) -> None:
-    response = client.delete("/conversations/201", headers=STUDENT)
+def test_delete_of_another_students_conversation_is_not_found(history) -> None:
+    response = history["client"].delete(
+        f"/conversations/{history['c4'].id}", headers=history["headers"]
+    )
 
     assert response.status_code == 404
-    assert client.get("/conversations/201", headers=OTHER_STUDENT).status_code == 200
+    assert (
+        history["client"]
+        .get(f"/conversations/{history['c4'].id}", headers=history["other_headers"])
+        .status_code
+        == 200
+    )
 
 
-def test_delete_of_unknown_conversation_is_not_found(client: TestClient) -> None:
-    response = client.delete("/conversations/9999", headers=STUDENT)
+def test_delete_of_unknown_conversation_is_not_found(history) -> None:
+    response = history["client"].delete("/conversations/9999", headers=history["headers"])
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"
 
 
-def test_delete_twice_returns_not_found_the_second_time(client: TestClient) -> None:
-    assert client.delete("/conversations/103", headers=STUDENT).status_code == 204
-    assert client.delete("/conversations/103", headers=STUDENT).status_code == 404
+def test_delete_twice_returns_not_found_the_second_time(history) -> None:
+    path = f"/conversations/{history['c3'].id}"
+
+    assert history["client"].delete(path, headers=history["headers"]).status_code == 204
+    assert history["client"].delete(path, headers=history["headers"]).status_code == 404

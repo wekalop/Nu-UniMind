@@ -7,6 +7,7 @@ type ChatSidebarProps = {
   onSignOut: () => void;
   onOpenConversation: (conversationId: number) => void;
   activeConversationId: number | null;
+  historyRefreshKey?: number;
   studentId: string;
   name: string | null;
   studentNo: string | null;
@@ -23,6 +24,7 @@ export default function ChatSidebar({
   onSignOut,
   onOpenConversation,
   activeConversationId,
+  historyRefreshKey = 0,
   studentId,
   name,
   studentNo,
@@ -64,6 +66,7 @@ export default function ChatSidebar({
         <HistoryList
           activeConversationId={activeConversationId}
           onOpenConversation={onOpenConversation}
+          refreshKey={historyRefreshKey}
         />
       </section>
 

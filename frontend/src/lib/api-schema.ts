@@ -438,10 +438,15 @@ export interface components {
              * @default false
              */
             stream: boolean;
+            /** Conversation Id */
+            conversation_id?: number | null;
         };
         /**
          * ChatResponse
          * @description `structured` is null for Docs answers, greetings and answers that are not a decision.
+         *
+         *     `conversation_id` and `conversation_title` identify the saved chat; they are null only
+         *     for the mock examples in the OpenAPI docs.
          */
         ChatResponse: {
             /** Answer */
@@ -454,6 +459,10 @@ export interface components {
              * @default []
              */
             suggestions: components["schemas"]["Suggestion"][];
+            /** Conversation Id */
+            conversation_id?: number | null;
+            /** Conversation Title */
+            conversation_title?: string | null;
         };
         /**
          * Check
@@ -1566,6 +1575,24 @@ export interface operations {
             };
             /** @description Missing or invalid token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conversation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conversation belongs to the other assistant mode */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

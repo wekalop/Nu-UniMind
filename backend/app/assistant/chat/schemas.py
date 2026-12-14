@@ -7,11 +7,13 @@ from pydantic import BaseModel, Field
 Mode = Literal["academic", "docs"]
 
 
-# A question for one assistant; `stream` asks for server-sent events.
+# A question for one assistant; `stream` asks for server-sent events. Send
+# `conversation_id` to continue a saved chat; omit it to start a new one.
 class ChatRequest(BaseModel):
     mode: Mode
     question: str = Field(min_length=1)
     stream: bool = False
+    conversation_id: int | None = Field(default=None, ge=1)
 
 
 # A passage an answer cites.
@@ -56,9 +58,15 @@ class Suggestion(BaseModel):
 
 # The answer text, its sources, and the optional card and follow-up buttons.
 class ChatResponse(BaseModel):
-    """`structured` is null for Docs answers, greetings and answers that are not a decision."""
+    """`structured` is null for Docs answers, greetings and answers that are not a decision.
+
+    `conversation_id` and `conversation_title` identify the saved chat; they are null only
+    for the mock examples in the OpenAPI docs.
+    """
 
     answer: str
     sources: list[Source]
     structured: StructuredAnswer | None = None
     suggestions: list[Suggestion] = []
+    conversation_id: int | None = None
+    conversation_title: str | None = None

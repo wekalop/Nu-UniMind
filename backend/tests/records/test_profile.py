@@ -41,6 +41,7 @@ def test_new_profile_has_only_the_email(account):
         "program": None,
         "curriculum_version": None,
         "record_source": None,
+        "transcript_reminder_term": None,
     }
 
 

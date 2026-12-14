@@ -2013,6 +2013,17 @@
               }
             ],
             "title": "Record Source"
+          },
+          "transcript_reminder_term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Reminder Term"
           }
         },
         "type": "object",

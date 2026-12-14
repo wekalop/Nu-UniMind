@@ -40,6 +40,7 @@ class StudentRecord(StudentRecordIn):
     """The record as saved."""
 
 
+# What the student fills in right after registering.
 class ProfileIn(BaseModel):
     """What the student fills in right after registering."""
 
@@ -53,9 +54,14 @@ class ProfileIn(BaseModel):
     )
 
 
+# The signed-in student's profile and which record the Academic Assistant uses.
 class Profile(BaseModel):
-    """The signed-in student's profile. Name and ID stay empty until the student adds them."""
+    """Name and ID stay empty until the student adds them. `program`, `curriculum_version`
+    and `record_source` stay empty until onboarding saves a record."""
 
     email: str
     name: str | None = None
     student_no: str | None = None
+    program: str | None = Field(default=None, examples=["BSc Artificial Intelligence"])
+    curriculum_version: str | None = Field(default=None, examples=["2019"])
+    record_source: Literal["self", "sample"] | None = None

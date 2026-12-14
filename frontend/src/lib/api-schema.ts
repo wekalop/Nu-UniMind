@@ -641,7 +641,8 @@ export interface components {
         };
         /**
          * Profile
-         * @description The signed-in student's profile. Name and ID stay empty until the student adds them.
+         * @description Name and ID stay empty until the student adds them. `program`, `curriculum_version`
+         *     and `record_source` stay empty until onboarding saves a record.
          */
         Profile: {
             /** Email */
@@ -650,6 +651,18 @@ export interface components {
             name?: string | null;
             /** Student No */
             student_no?: string | null;
+            /**
+             * Program
+             * @example BSc Artificial Intelligence
+             */
+            program?: string | null;
+            /**
+             * Curriculum Version
+             * @example 2019
+             */
+            curriculum_version?: string | null;
+            /** Record Source */
+            record_source?: ("self" | "sample") | null;
         };
         /**
          * ProfileIn

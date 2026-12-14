@@ -1970,6 +1970,49 @@
               }
             ],
             "title": "Student No"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program",
+            "examples": [
+              "BSc Artificial Intelligence"
+            ]
+          },
+          "curriculum_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curriculum Version",
+            "examples": [
+              "2019"
+            ]
+          },
+          "record_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "self",
+                  "sample"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Source"
           }
         },
         "type": "object",
@@ -1977,7 +2020,7 @@
           "email"
         ],
         "title": "Profile",
-        "description": "The signed-in student's profile. Name and ID stay empty until the student adds them."
+        "description": "Name and ID stay empty until the student adds them. `program`, `curriculum_version`\nand `record_source` stay empty until onboarding saves a record."
       },
       "ProfileIn": {
         "properties": {

@@ -124,3 +124,17 @@ def test_grade_and_term_are_checked(account, catalog, course):
 # Saving a record needs a signed-in student.
 def test_save_record_requires_token(client):
     assert client.put("/me/record", json={}).status_code == 401
+
+
+# After onboarding, GET /me says which program, version and kind of record the student uses.
+def test_profile_shows_the_saved_record(account, catalog):
+    client, headers, _ = account
+    client.put("/me/record", json=record(catalog, source="sample"), headers=headers)
+
+    profile = client.get("/me", headers=headers).json()
+
+    assert (profile["program"], profile["curriculum_version"], profile["record_source"]) == (
+        "BSc Testing",
+        "2024",
+        "sample",
+    )

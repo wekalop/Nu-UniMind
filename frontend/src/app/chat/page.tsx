@@ -13,6 +13,7 @@ import MessageList from "@/features/chat/MessageList";
 import ChatInput from "@/features/chat/ChatInput";
 import AssistantSwitch from "@/features/chat/AssistantSwitch";
 import SourcesPanel from "@/features/chat/SourcesPanel";
+import MobileNavigation from "@/features/chat/MobileNavigation";
 
 import type { ChatMessage } from "@/features/chat/types";
 import { streamChat, type ChatMode } from "@/lib/chat";
@@ -109,7 +110,7 @@ export default function ChatPage() {
 
         setProfile(loaded);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [router, token]);
 
   function handleSignOut() {
@@ -292,10 +293,10 @@ export default function ChatPage() {
           (item) => item.id === assistantId,
         )
           ? previous.map((item) =>
-              item.id === assistantId
-                ? message
-                : item,
-            )
+            item.id === assistantId
+              ? message
+              : item,
+          )
           : [...previous, message],
       );
     }
@@ -397,7 +398,9 @@ export default function ChatPage() {
       <main className={styles.main}>
         <header className={styles.header}>
           <div className={styles.headerTitle}>
-            <h1>Ask UniMind</h1>
+            <h1 id="chat-heading" tabIndex={-1}>
+              Ask UniMind
+            </h1>
 
             <p>
               {activeConversation
@@ -489,6 +492,13 @@ export default function ChatPage() {
             isLoading={isLoadingConversation}
           />
         </div>
+
+        <MobileNavigation
+          activeConversationId={
+            activeConversation?.id ?? null
+          }
+          onOpenConversation={handleOpenConversation}
+        />
       </main>
     </div>
   );

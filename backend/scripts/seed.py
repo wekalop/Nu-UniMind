@@ -42,12 +42,7 @@ DEFAULT_FILE = Path(__file__).resolve().parents[2] / "data/catalog/nu-ai-2019.js
 
 
 def validate(catalog: dict[str, Any]) -> None:
-    """Fail before touching the database when the file points at something it does not define."""
-    # A curriculum is identified by its program and version; the date says which intake it applies
-    # to, and two versions of one program are told apart by it, so a file without one cannot load.
-    if not catalog["curriculum"].get("effective_from"):
-        raise ValueError("curriculum.effective_from is required, for example 2019-09-01")
-
+    """Check the file's shape, including catalogs extracted but not yet ready to load."""
     groups = {group["name"] for group in catalog["requirements"]}
     codes = [entry["code"] for entry in catalog["courses"]]
 
@@ -132,8 +127,20 @@ def get_or_create(
     return row, 1
 
 
+def validate_for_seed(catalog: dict[str, Any]) -> None:
+    """Require a confirmed effective date before a catalog can reach the database.
+
+    Shape checks stay in `validate` so the extractor's tests can check a catalog that still has an
+    unconfirmed date. Loading is stricter: a curriculum without a date cannot be identified later.
+    """
+    validate(catalog)
+    if not catalog["curriculum"].get("effective_from"):
+        raise ValueError("curriculum.effective_from is required, for example 2019-09-01")
+
+
 def seed(session: Session, catalog: dict[str, Any]) -> int:
     """Insert whatever the file describes and the database is missing. Returns rows created."""
+    validate_for_seed(catalog)
     created = 0
 
     faculty, made = get_or_create(session, Faculty, name=catalog["faculty"])

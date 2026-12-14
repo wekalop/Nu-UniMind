@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, aliased
 from app.db.models import Course, CoursePrerequisite, Curriculum, CurriculumCourse, Program
 from scripts.seed import seed as seed_catalog
 from scripts.seed import validate as validate_catalog
+from scripts.seed import validate_for_seed
 
 FACULTY = "Faculty of Information Technology and Computer Science"
 AI = "BSc Test Artificial Intelligence"
@@ -134,7 +135,7 @@ def test_a_catalog_without_an_effective_date_is_rejected(effective_from: Any) ->
     data = catalog(AI, "2019", [course("ENGL 101", 0)])
     data["curriculum"]["effective_from"] = effective_from
     with pytest.raises(ValueError, match="effective_from"):
-        validate_catalog(data)
+        validate_for_seed(data)
 
 
 @pytest.mark.parametrize("credits", [None, -1, "3"])

@@ -104,5 +104,11 @@ version replaces it later. Tests live in `backend/tests/<module>/`, mirroring `b
 
 ```bash
 cd backend && ruff check . && ruff format . && pytest
-cd frontend && npm run lint && npm run typecheck
+cd frontend && npm run api:check && npm run lint && npm run typecheck
+```
+
+When a backend route or schema changes, regenerate the typed client and commit the result:
+
+```bash
+cd frontend && npm run api:generate
 ```

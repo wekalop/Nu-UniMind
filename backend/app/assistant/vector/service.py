@@ -3,6 +3,7 @@
 import re
 from functools import lru_cache
 from math import isfinite
+from typing import get_args
 
 from langchain_core.embeddings import Embeddings
 from qdrant_client import QdrantClient, models
@@ -169,8 +170,8 @@ class VectorStore:
         limit: int = 3,
         min_score: float | None = None,
     ) -> list[SearchResult]:
-        if kind not in ("bylaw", "procedure"):
-            raise ValueError("kind must be bylaw or procedure")
+        if kind not in get_args(DocumentKind):
+            raise ValueError("kind must be bylaw, procedure, or program_specification")
         if not query.strip() or not 1 <= limit <= 20:
             raise ValueError("Provide a nonempty query and a limit between 1 and 20")
         scope = SearchFilters.model_validate(filters or {})

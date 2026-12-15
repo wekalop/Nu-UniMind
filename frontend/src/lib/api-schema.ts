@@ -424,7 +424,10 @@ export interface components {
              */
             created_at: string;
         };
-        /** ChatRequest */
+        /**
+         * ChatRequest
+         * @description Leave `conversation_id` out to start a new conversation; send it to continue one.
+         */
         ChatRequest: {
             /**
              * Mode
@@ -438,6 +441,11 @@ export interface components {
              * @default false
              */
             stream: boolean;
+            /**
+             * Conversation Id
+             * @example 12
+             */
+            conversation_id?: number | null;
         };
         /**
          * ChatResponse
@@ -454,6 +462,11 @@ export interface components {
              * @default []
              */
             suggestions: components["schemas"]["Suggestion"][];
+            /**
+             * Conversation Id
+             * @description The conversation this answer was saved to.
+             */
+            conversation_id?: number | null;
         };
         /**
          * Check
@@ -1575,7 +1588,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request body */
+            /** @description Conversation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request body, or a conversation of the other assistant */
             422: {
                 headers: {
                     [name: string]: unknown;

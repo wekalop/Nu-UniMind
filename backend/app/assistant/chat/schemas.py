@@ -9,9 +9,12 @@ Mode = Literal["academic", "docs"]
 
 # A question for one assistant; `stream` asks for server-sent events.
 class ChatRequest(BaseModel):
+    """Leave `conversation_id` out to start a new conversation; send it to continue one."""
+
     mode: Mode
     question: str = Field(min_length=1)
     stream: bool = False
+    conversation_id: int | None = Field(default=None, examples=[12])
 
 
 # A passage an answer cites.
@@ -62,3 +65,6 @@ class ChatResponse(BaseModel):
     sources: list[Source]
     structured: StructuredAnswer | None = None
     suggestions: list[Suggestion] = []
+    conversation_id: int | None = Field(
+        default=None, description="The conversation this answer was saved to."
+    )

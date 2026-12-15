@@ -401,3 +401,29 @@ def test_card_prompt_has_the_answer_and_passages():
     assert prompt.startswith("Student: AI student\n\nStudent question: Can I?")
     assert "Answer:\nYes [1]." in prompt
     assert prompt.endswith("[1] NU AI Bylaws 2019, page 10\nCSAI 201 needs CSCI 101.")
+
+
+# Academic search uses the student's own program and version, and the prompt says who they are.
+def test_academic_uses_the_student_context(fake):
+    store, prompts = fake(PASSAGES)
+    student = pipeline.StudentContext(
+        scope={"program": "bsc-cs", "curriculum_version": "2023"},
+        description="BSc CS student, 2023 curriculum. Courses: CSCI 101 (A, Fall 2023)",
+        has_record=True,
+    )
+
+    pipeline.answer("Can I take CSAI 201?", "academic", student)
+
+    assert store.calls[0][2] == {"program": "bsc-cs", "curriculum_version": "2023"}
+    assert prompts[0].startswith(f"Student: {student.description}")
+
+
+# With a record, a check can be met or missing; without one it stays pending.
+@pytest.mark.parametrize(("has_record", "status"), [(True, "met"), (False, "pending")])
+def test_check_status_depends_on_the_record(fake, has_record, status):
+    fake(PASSAGES, answer_card=card())
+    student = pipeline.NO_RECORD.model_copy(update={"has_record": has_record})
+
+    response = pipeline.answer("Can I take CSAI 201?", "academic", student)
+
+    assert response.structured.checks[0].status == status

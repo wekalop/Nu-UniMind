@@ -930,8 +930,18 @@
               }
             }
           },
+          "404": {
+            "description": "Conversation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request body",
+            "description": "Invalid request body, or a conversation of the other assistant",
             "content": {
               "application/json": {
                 "schema": {
@@ -1612,6 +1622,20 @@
             "type": "boolean",
             "title": "Stream",
             "default": false
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id",
+            "examples": [
+              12
+            ]
           }
         },
         "type": "object",
@@ -1619,7 +1643,8 @@
           "mode",
           "question"
         ],
-        "title": "ChatRequest"
+        "title": "ChatRequest",
+        "description": "Leave `conversation_id` out to start a new conversation; send it to continue one."
       },
       "ChatResponse": {
         "properties": {
@@ -1651,6 +1676,18 @@
             "type": "array",
             "title": "Suggestions",
             "default": []
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id",
+            "description": "The conversation this answer was saved to."
           }
         },
         "type": "object",

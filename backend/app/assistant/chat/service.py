@@ -4,7 +4,11 @@ Plain Python, no FastAPI imports, callable from tests and other modules.
 """
 
 import json
+import logging
 from collections.abc import Iterator
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.assistant.chat.schemas import (
     ChatRequest,
@@ -16,8 +20,15 @@ from app.assistant.chat.schemas import (
     Suggestion,
 )
 from app.assistant.rag import pipeline
-from app.core.errors import AppError
+from app.assistant.rag.schemas import StudentContext
+from app.conversations.service import title_from_question
+from app.core.errors import AppError, NotFoundError
 from app.core.logging import request_id_var
+from app.db.conversation_repository import ConversationRepository
+from app.db.models import Conversation, Student
+from app.db.student_repository import StudentCourseData, StudentRepository
+
+logger = logging.getLogger(__name__)
 
 # Sample answers shown in the API docs (docs/openapi.json). Real answers come from the pipeline.
 EXAMPLE_ANSWERS: dict[Mode, ChatResponse] = {
@@ -67,21 +78,111 @@ EXAMPLE_ANSWERS: dict[Mode, ChatResponse] = {
 }
 
 
-# Answer one question through the RAG pipeline for the chosen assistant.
-def answer(request: ChatRequest) -> ChatResponse:
-    return pipeline.answer(request.question, request.mode)
+# One course for the prompt, for example "CSCI 211 Data Structures (B+, Fall 2024)".
+def _course_line(course: StudentCourseData) -> str:
+    result = course["grade"] if course["status"] == "completed" else course["status"]
+    return f"{course['code']} {course['title']} ({str(result).replace('_', ' ')}, {course['term']})"
+
+
+# Who is asking, for Academic mode: their program, curriculum version and courses. A student
+# with no saved record (or a program whose bylaws are not loaded yet) gets the default scope.
+def student_context(db: Session, student_id: str) -> StudentContext:
+    try:
+        data = StudentRepository.getStudentData(student_id, session=db)
+    except (NotFoundError, ValueError):
+        return pipeline.NO_RECORD
+    student = db.get(Student, int(student_id))
+    sample = " (Sample record)" if student and student.record_source == "sample" else ""
+    courses = "; ".join(_course_line(course) for course in data["courses"])
+    return StudentContext(
+        scope={"program": data["program_code"], "curriculum_version": data["curriculum_version"]},
+        description=(
+            f"{data['program']} student, {data['curriculum_version']} curriculum{sample}. "
+            f"Courses: {courses or 'none entered yet'}"
+        ),
+        has_record=True,
+    )
+
+
+# A conversation to continue must be the student's own and use the same assistant.
+# Checked before answering, so a bad id fails fast instead of mid-stream.
+def check_conversation(db: Session, student_id: str, request: ChatRequest) -> None:
+    if request.conversation_id is None:
+        return
+    conversation = db.scalar(
+        select(Conversation).where(
+            Conversation.id == request.conversation_id,
+            Conversation.student_id == int(student_id),
+        )
+    )
+    if conversation is None:
+        raise NotFoundError("Conversation not found")
+    if conversation.mode != request.mode:
+        raise AppError(
+            "This conversation belongs to the other assistant. Start a new chat to switch.",
+            code="conversation_mode_mismatch",
+            status_code=422,
+        )
+
+
+# Save the question and the answer (with its sources) in one transaction, starting a new
+# conversation titled from the question when needed. A failed save keeps the answer.
+def _save(
+    db: Session, student_id: str, request: ChatRequest, response: ChatResponse
+) -> ChatResponse:
+    try:
+        conversation_id = request.conversation_id
+        if conversation_id is None:
+            conversation = ConversationRepository.create_conversation(
+                student_id,
+                mode=request.mode,
+                title=title_from_question(request.question),
+                session=db,
+            )
+            conversation_id = conversation["id"]
+        ConversationRepository.add_message(
+            student_id, conversation_id, role="user", content=request.question, session=db
+        )
+        ConversationRepository.add_message(
+            student_id,
+            conversation_id,
+            role="assistant",
+            content=response.answer,
+            sources=[source.model_dump() for source in response.sources],
+            session=db,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Saving the conversation failed; returning the answer unsaved")
+        return response
+    return response.model_copy(update={"conversation_id": conversation_id})
+
+
+# The context for this question: the student's record in Academic mode only.
+def _context(db: Session, student_id: str, request: ChatRequest) -> StudentContext:
+    return student_context(db, student_id) if request.mode == "academic" else pipeline.NO_RECORD
+
+
+# Answer one question through the RAG pipeline for the chosen assistant, then save it.
+def answer(db: Session, student_id: str, request: ChatRequest) -> ChatResponse:
+    context = _context(db, student_id, request)
+    response = pipeline.answer(request.question, request.mode, context)
+    return _save(db, student_id, request, response)
 
 
 # Stream one answer as server-sent events: `delta` text, then `done` or `error`.
-def stream(request: ChatRequest) -> Iterator[str]:
+# The chat is saved only once the answer is complete.
+def stream(db: Session, student_id: str, request: ChatRequest) -> Iterator[str]:
     # One server-sent event with a JSON body.
     def event(name: str, data: dict) -> str:
         return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
     try:
-        for item in pipeline.stream(request.question, request.mode):
+        context = _context(db, student_id, request)
+        for item in pipeline.stream(request.question, request.mode, context):
             if isinstance(item, ChatResponse):
-                yield event("done", item.model_dump())
+                yield event("done", _save(db, student_id, request, item).model_dump())
             else:
                 yield event("delta", {"text": item})
     except AppError as error:

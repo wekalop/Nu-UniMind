@@ -202,6 +202,39 @@ def _get_conversation(
     }
 
 
+# Rename one of the student's conversations and return its sidebar row.
+def _rename_conversation(
+    session: Session, *, student_id: str | int, conversation_id: int, title: str
+) -> ConversationSummaryData:
+    conversation = _owned_conversation(
+        session, student_id=student_id, conversation_id=conversation_id
+    )
+    conversation.title = title
+    session.flush()
+    count, latest_at = session.execute(
+        select(func.count(Message.id), func.max(Message.created_at)).where(
+            Message.conversation_id == conversation.id
+        )
+    ).one()
+    return {
+        "id": conversation.id,
+        "title": conversation.title or "",
+        "mode": conversation.mode,
+        "created_at": conversation.created_at,
+        "updated_at": latest_at or conversation.created_at,
+        "message_count": int(count),
+    }
+
+
+# Delete one of the student's conversations; its messages go with it (cascade).
+def _delete_conversation(session: Session, *, student_id: str | int, conversation_id: int) -> None:
+    conversation = _owned_conversation(
+        session, student_id=student_id, conversation_id=conversation_id
+    )
+    session.delete(conversation)
+    session.flush()
+
+
 class ConversationRepository:
     """DB access for conversations and messages."""
 
@@ -282,3 +315,38 @@ class ConversationRepository:
             )
         with get_sessionmaker()() as owned:
             return _get_conversation(owned, student_id=student_id, conversation_id=conversation_id)
+
+    # Rename a conversation; with `session`, the caller commits.
+    @staticmethod
+    def rename_conversation(
+        student_id: str | int,
+        conversation_id: int,
+        title: str,
+        *,
+        session: Session | None = None,
+    ) -> ConversationSummaryData:
+        if session is not None:
+            return _rename_conversation(
+                session, student_id=student_id, conversation_id=conversation_id, title=title
+            )
+        with get_sessionmaker()() as owned:
+            data = _rename_conversation(
+                owned, student_id=student_id, conversation_id=conversation_id, title=title
+            )
+            owned.commit()
+            return data
+
+    # Delete a conversation; with `session`, the caller commits.
+    @staticmethod
+    def delete_conversation(
+        student_id: str | int,
+        conversation_id: int,
+        *,
+        session: Session | None = None,
+    ) -> None:
+        if session is not None:
+            _delete_conversation(session, student_id=student_id, conversation_id=conversation_id)
+            return
+        with get_sessionmaker()() as owned:
+            _delete_conversation(owned, student_id=student_id, conversation_id=conversation_id)
+            owned.commit()

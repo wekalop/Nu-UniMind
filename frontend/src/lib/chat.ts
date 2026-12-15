@@ -25,15 +25,20 @@ export async function sendChat(
   });
 }
 
+// POST /chat with streaming: `onDelta` gets the text as it arrives, the promise the final
+// answer. Pass `conversationId` to continue a conversation; leave it out to start one.
 export async function streamChat(
   mode: ChatMode,
   question: string,
   onDelta: (text: string) => void,
   signal?: AbortSignal,
+  conversationId?: number | null,
 ): Promise<ChatResponse> {
+  const body: ChatRequest = { mode, question, stream: true };
+  if (conversationId != null) body.conversation_id = conversationId;
   const response = await apiRequest("/chat", {
     method: "POST",
-    body: JSON.stringify({ mode, question, stream: true } satisfies ChatRequest),
+    body: JSON.stringify(body),
     signal,
   });
   if (

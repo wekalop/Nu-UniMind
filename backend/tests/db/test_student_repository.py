@@ -158,3 +158,11 @@ def test_get_student_data_raises_when_student_has_no_curriculum(db) -> None:
 
     with pytest.raises(NotFoundError):
         StudentRepository.getStudentData(student.id, session=db)
+
+
+def test_program_code_mapping_covers_all_itcs_programs() -> None:
+    from app.db.student_repository import _program_code
+
+    assert _program_code("BSc Artificial Intelligence") == "bsc-ai"
+    assert _program_code("BSc Biomedical Informatics") == "bsc-bi"
+    assert _program_code("BSc Computer Science") == "bsc-cs"

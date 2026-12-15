@@ -42,6 +42,8 @@ class StudentData(TypedDict):
 # Bylaw vector search filters use a short program code; the DB stores the program name.
 _PROGRAM_CODES = {
     "BSc Artificial Intelligence": "bsc-ai",
+    "BSc Biomedical Informatics": "bsc-bi",
+    "BSc Computer Science": "bsc-cs",
 }
 
 

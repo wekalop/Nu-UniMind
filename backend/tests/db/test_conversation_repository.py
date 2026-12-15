@@ -69,7 +69,7 @@ def test_list_conversations_is_scoped_newest_first_and_filterable(db) -> None:
     c3 = ConversationRepository.create_conversation(
         owner.id, mode="academic", title="Newest", session=db
     )
-    ConversationRepository.create_conversation(
+    theirs = ConversationRepository.create_conversation(
         other.id, mode="academic", title="Other student", session=db
     )
 
@@ -84,7 +84,7 @@ def test_list_conversations_is_scoped_newest_first_and_filterable(db) -> None:
     assert listed["total"] == 3
     assert [c["id"] for c in listed["conversations"]][0] == c3["id"]
     assert {c["id"] for c in listed["conversations"]} == {c1["id"], c2["id"], c3["id"]}
-    assert all(c["id"] != other.id for c in listed["conversations"])
+    assert all(c["id"] != theirs["id"] for c in listed["conversations"])
 
     docs_only = ConversationRepository.list_conversations(owner.id, mode="docs", session=db)
     assert docs_only["total"] == 1

@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 import ChatSidebar from "@/features/chat/ChatSidebar";
 import MessageList from "@/features/chat/MessageList";
@@ -14,6 +15,7 @@ import ChatInput from "@/features/chat/ChatInput";
 import AssistantSwitch from "@/features/chat/AssistantSwitch";
 import SourcesPanel from "@/features/chat/SourcesPanel";
 import MobileNavigation from "@/features/chat/MobileNavigation";
+import StudentRecordIndicator from "@/features/chat/StudentRecordIndicator";
 
 import type { ChatMessage } from "@/features/chat/types";
 import { streamChat, type ChatMode } from "@/lib/chat";
@@ -70,8 +72,14 @@ export default function ChatPage() {
   const [activeConversation, setActiveConversation] =
     useState<ActiveConversation | null>(null);
 
+  // The saved conversation the current chat continues; null until its first answer is saved.
+  const [conversationId, setConversationId] = useState<number | null>(null);
+  // Bumped after each saved answer so the history list reloads.
+  const [historyVersion, setHistoryVersion] = useState(0);
+
   const [error, setError] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileError, setProfileError] = useState(false);
 
   const requestInProgress = useRef(false);
 
@@ -101,16 +109,29 @@ export default function ChatPage() {
   useEffect(() => {
     if (!token) return;
 
+    let cancelled = false;
+
     getProfile()
       .then((loaded) => {
+        if (cancelled) return;
+
         if (!loaded.name || !loaded.student_no) {
           router.replace("/profile");
           return;
         }
 
         setProfile(loaded);
+        setProfileError(false);
       })
-      .catch(() => { });
+      .catch(() => {
+        if (!cancelled) {
+          setProfileError(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [router, token]);
 
   function handleSignOut() {
@@ -133,6 +154,7 @@ export default function ChatPage() {
     setIsSending(false);
     setIsLoadingConversation(false);
     setActiveConversation(null);
+    setConversationId(null);
     setMessages([]);
     setError("");
   }
@@ -164,6 +186,7 @@ export default function ChatPage() {
     setIsSending(false);
     setError("");
     setIsLoadingConversation(true);
+    setConversationId(null);
 
     const controller = new AbortController();
     historyRequest.current = controller;
@@ -228,6 +251,20 @@ export default function ChatPage() {
     }
   }
 
+  function handleSuggestionAction(target: string) {
+    if (
+      requestInProgress.current ||
+      historyRequest.current !== null ||
+      isLoadingConversation ||
+      !getAccessToken()
+    ) {
+      return;
+    }
+
+    if (target === "/profile" || target === "/onboarding") {
+      router.push(target);
+    }
+  }
   async function handleSend(question: string) {
     const trimmedQuestion = question.trim();
 
@@ -252,8 +289,12 @@ export default function ChatPage() {
       content: trimmedQuestion,
     };
 
+    // A question sent while viewing a saved conversation starts a new chat.
+    const continueId = activeConversation ? null : conversationId;
+
     if (activeConversation) {
       setActiveConversation(null);
+      setConversationId(null);
       setMessages([userMessage]);
     } else {
       setMessages((previous) => [
@@ -273,6 +314,8 @@ export default function ChatPage() {
     function updateAssistant(
       content: string,
       sources?: ChatMessage["sources"],
+      structured?: ChatMessage["structured"],
+      suggestions?: ChatMessage["suggestions"],
     ) {
       if (
         controller.signal.aborted ||
@@ -286,6 +329,8 @@ export default function ChatPage() {
         role: "assistant",
         content,
         sources,
+        structured,
+        suggestions,
       };
 
       setMessages((previous) =>
@@ -310,12 +355,23 @@ export default function ChatPage() {
           updateAssistant(draft);
         },
         controller.signal,
+        continueId,
       );
 
       updateAssistant(
         response.answer,
         response.sources,
+        response.structured,
+        response.suggestions,
       );
+
+      if (
+        response.conversation_id != null &&
+        activeRequest.current === controller
+      ) {
+        setConversationId(response.conversation_id);
+        setHistoryVersion((version) => version + 1);
+      }
     } catch (error) {
       if (
         controller.signal.aborted ||
@@ -385,6 +441,7 @@ export default function ChatPage() {
   return (
     <div className={styles.layout}>
       <ChatSidebar
+        historyRefreshKey={historyVersion}
         onSignOut={handleSignOut}
         onOpenConversation={handleOpenConversation}
         activeConversationId={
@@ -407,6 +464,13 @@ export default function ChatPage() {
                 ? `Saved conversation · ${activeConversation.title}`
                 : assistantLabel}
             </p>
+
+            {mode === "academic" && (
+              <StudentRecordIndicator
+                profile={profile}
+                hasError={profileError}
+              />
+            )}
           </div>
 
           <div className={styles.headerActions}>
@@ -439,6 +503,13 @@ export default function ChatPage() {
           />
         </div>
 
+        {profile?.transcript_reminder_term && (
+          <aside className={styles.transcriptReminder} aria-label="Transcript reminder">
+            <span>Remember to upload your {profile.transcript_reminder_term} grades report.</span>
+            <Link href="/onboarding">Upload your transcript</Link>
+          </aside>
+        )}
+
         <div className={styles.chatWorkspace}>
           <section
             className={styles.conversation}
@@ -457,6 +528,8 @@ export default function ChatPage() {
                 isSending={isSending}
                 studentId={studentId}
                 assistantLabel={assistantLabel}
+                onQuestion={handleSend}
+                onAction={handleSuggestionAction}
               />
             )}
 
@@ -494,6 +567,7 @@ export default function ChatPage() {
         </div>
 
         <MobileNavigation
+          historyRefreshKey={historyVersion}
           activeConversationId={
             activeConversation?.id ?? null
           }

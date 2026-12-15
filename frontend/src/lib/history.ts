@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/api";
+import { apiFetch, apiRequest } from "@/lib/api";
 import type { components, operations } from "@/lib/api-schema";
 
 // Types below are generated from docs/openapi.json. Do not edit them by hand.
@@ -9,6 +9,7 @@ export type ConversationMessage = components["schemas"]["Message"];
 export type ConversationSummary = components["schemas"]["ConversationSummary"];
 export type ConversationDetail = components["schemas"]["ConversationDetail"];
 export type ConversationList = components["schemas"]["ConversationList"];
+export type ConversationRename = components["schemas"]["ConversationRename"];
 
 export type ConversationListQuery = NonNullable<
   operations["list_conversations_conversations_get"]["parameters"]["query"]
@@ -37,6 +38,32 @@ export async function getConversation(
   signal?: AbortSignal,
 ): Promise<ConversationDetail> {
   return apiFetch<ConversationDetail>(`/conversations/${conversationId}`, {
+    signal,
+  });
+}
+
+// PATCH /conversations/{conversation_id}: replace a conversation's title.
+export async function renameConversation(
+  conversationId: number,
+  title: string,
+  signal?: AbortSignal,
+): Promise<ConversationSummary> {
+  const body: ConversationRename = { title };
+
+  return apiFetch<ConversationSummary>(`/conversations/${conversationId}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+    signal,
+  });
+}
+
+// DELETE /conversations/{conversation_id}: delete the conversation and its messages.
+export async function deleteConversation(
+  conversationId: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  await apiRequest(`/conversations/${conversationId}`, {
+    method: "DELETE",
     signal,
   });
 }

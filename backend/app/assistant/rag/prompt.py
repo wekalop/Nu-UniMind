@@ -14,6 +14,9 @@ same course or rule in passing does not answer the question.
 suggest what the student could ask instead, and cite nothing.
 - If the answer depends on the student's own courses or grades and you don't have them, give \
 the rule and tell the student what to check.
+- When a Student line lists the student's courses, it is their own record: give the rule from \
+the passages, then say whether the record meets it (a course not listed is not taken yet). Do \
+not cite the Student line, and never treat it as a missing passage.
 
 Style
 - Start with the direct answer in one or two sentences. Add detail only if the student needs \
@@ -74,7 +77,9 @@ explain questions, greetings, and answers that could not find the information.
 - checks: the requirements the passages state for that decision, each as a short condition \
 (under 12 words), such as "Pass MATH 251 Probability" or "Stay within the credit limit", with \
 the numbers of the passages the answer cites for it. Never write an instruction such as \
-"Check your record" as a check. Use "met" or "missing" only when the Student line shows it; \
+"Check your record" as a check. Use "met" or "missing" only when the Student line lists courses: \
+"met" when it shows the condition is satisfied, "missing" when a required course is not \
+listed or not passed; \
 otherwise "pending". At most 5. Empty when verdict is "none".
 - next_step: one short sentence on what the student should do next, only if the answer says it. \
 Otherwise null.

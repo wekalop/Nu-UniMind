@@ -72,6 +72,11 @@ export default function ChatPage() {
   const [activeConversation, setActiveConversation] =
     useState<ActiveConversation | null>(null);
 
+  // The saved conversation the current chat continues; null until its first answer is saved.
+  const [conversationId, setConversationId] = useState<number | null>(null);
+  // Bumped after each saved answer so the history list reloads.
+  const [historyVersion, setHistoryVersion] = useState(0);
+
   const [error, setError] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileError, setProfileError] = useState(false);
@@ -149,6 +154,7 @@ export default function ChatPage() {
     setIsSending(false);
     setIsLoadingConversation(false);
     setActiveConversation(null);
+    setConversationId(null);
     setMessages([]);
     setError("");
   }
@@ -180,6 +186,7 @@ export default function ChatPage() {
     setIsSending(false);
     setError("");
     setIsLoadingConversation(true);
+    setConversationId(null);
 
     const controller = new AbortController();
     historyRequest.current = controller;
@@ -282,8 +289,12 @@ export default function ChatPage() {
       content: trimmedQuestion,
     };
 
+    // A question sent while viewing a saved conversation starts a new chat.
+    const continueId = activeConversation ? null : conversationId;
+
     if (activeConversation) {
       setActiveConversation(null);
+      setConversationId(null);
       setMessages([userMessage]);
     } else {
       setMessages((previous) => [
@@ -344,6 +355,7 @@ export default function ChatPage() {
           updateAssistant(draft);
         },
         controller.signal,
+        continueId,
       );
 
       updateAssistant(
@@ -352,6 +364,14 @@ export default function ChatPage() {
         response.structured,
         response.suggestions,
       );
+
+      if (
+        response.conversation_id != null &&
+        activeRequest.current === controller
+      ) {
+        setConversationId(response.conversation_id);
+        setHistoryVersion((version) => version + 1);
+      }
     } catch (error) {
       if (
         controller.signal.aborted ||
@@ -421,6 +441,7 @@ export default function ChatPage() {
   return (
     <div className={styles.layout}>
       <ChatSidebar
+        historyRefreshKey={historyVersion}
         onSignOut={handleSignOut}
         onOpenConversation={handleOpenConversation}
         activeConversationId={
@@ -546,6 +567,7 @@ export default function ChatPage() {
         </div>
 
         <MobileNavigation
+          historyRefreshKey={historyVersion}
           activeConversationId={
             activeConversation?.id ?? null
           }

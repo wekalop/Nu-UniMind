@@ -7,11 +7,13 @@ import styles from "./MobileNavigation.module.css";
 type MobileNavigationProps = {
   activeConversationId: number | null;
   onOpenConversation: (conversationId: number) => void;
+  historyRefreshKey?: number;
 };
 
 export default function MobileNavigation({
   activeConversationId,
   onOpenConversation,
+  historyRefreshKey,
 }: MobileNavigationProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const historyButtonRef = useRef<HTMLButtonElement>(null);
@@ -181,6 +183,7 @@ export default function MobileNavigation({
           <HistoryList
             activeConversationId={activeConversationId}
             onOpenConversation={handleOpenConversation}
+            refreshKey={historyRefreshKey}
           />
         </div>
       </dialog>

@@ -237,18 +237,23 @@ All failures use the project error format:
 
 ## 9. Current implementation status
 
-This slice is contract-complete but storage-stubbed, and follows staging's module contract:
+History is stored in PostgreSQL, and follows staging's module contract:
 
-- `backend/app/conversations/service.py` holds the fixed dataset and the history logic. It is plain
-  Python with no FastAPI imports, like `catalog/service.py` and `records/service.py`.
-- `router.py` uses the shared `app.auth.dependencies.get_current_student_id` dependency, which now
-  reads Hassan's verified JWT. The fixed `STU-001` / `STU-002` data is only reachable by tests until
-  the PostgreSQL repository lands.
+- `backend/app/conversations/service.py` holds the history logic and reads and writes through
+  `ConversationRepository` (`app/db/conversation_repository.py`). It is plain Python with no
+  FastAPI imports, like `catalog/service.py` and `records/service.py`.
+- `POST /chat` saves every answered question: the first one creates the conversation (titled with
+  `title_from_question`), and each question and answer is stored with the answer's sources. The
+  response and the stream's `done` event return `conversation_id`; sending it back continues the
+  conversation. Answer cards and suggestions are not stored, so a reopened chat shows the plain
+  answer with its source cards.
+- `router.py` uses the shared `app.auth.dependencies.get_current_student_id` dependency, which
+  reads the verified JWT, and `get_db` for the database session.
 - `schemas.py` reuses `Mode` and `Source` from `app.assistant.chat.schemas`, so a source card has the
   same shape in live chat and history.
 - Tests cover ownership, ordering, pagination, mode filtering, empty history, messages, sources,
   title generation, rename validation and delete.
-- Rename and delete mutate the fixed dataset, so a change lasts until the process restarts.
+- Rename and delete are stored; deleting a conversation also deletes its messages.
 - `docs/openapi.json` is regenerated, so the contract test includes all four history routes.
 - `frontend/src/lib/api-schema.ts` is generated from `docs/openapi.json` with `npm run api:generate`.
 - `frontend/src/lib/history.ts` is the typed history client: `listConversations`, `getConversation`,
@@ -262,10 +267,8 @@ This slice is contract-complete but storage-stubbed, and follows staging's modul
 - `frontend/src/app/chat/page.tsx` loads the selected conversation with `getConversation`, maps its
   messages and source cards into the existing message list, and uses the conversation mode for the
   assistant label. **New chat** clears the screen. Sending a question while a saved conversation is
-  open starts a new chat, because `POST /chat` does not save messages yet.
-
-When the PostgreSQL conversation repository lands, only `service.py` changes: the router, schemas
-and tests stay the same.
+  open starts a new chat. Follow-ups in a live chat send its `conversation_id`, so they stay in the
+  same conversation, and the sidebar reloads after each saved answer.
 
 ## 10. Acceptance criteria mapping
 
@@ -298,21 +301,19 @@ TOKEN="<access token from POST /auth/login>"
 curl http://localhost:8000/conversations \
   -H "Authorization: Bearer $TOKEN"
 
-curl http://localhost:8000/conversations/101 \
+curl http://localhost:8000/conversations/1 \
   -H "Authorization: Bearer $TOKEN"
 
-curl -X PATCH http://localhost:8000/conversations/101 \
+curl -X PATCH http://localhost:8000/conversations/1 \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"title": "Prerequisites for CSCI 305"}'
 
-curl -i -X DELETE http://localhost:8000/conversations/103 \
+curl -i -X DELETE http://localhost:8000/conversations/1 \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-The history service still uses fixed `STU-001` / `STU-002` data, so a real account gets an empty
-list and `/conversations/101` returns 404 until the PostgreSQL repository lands. The tests use mock
-tokens to exercise the populated behavior. Rename and delete last until the API process restarts.
+Use an id from the list: a new account has no conversations until it asks a question in the chat.
 
 In the web app, after signing in:
 
@@ -320,11 +321,10 @@ In the web app, after signing in:
    and the row is highlighted.
 2. Select another conversation. The message list and assistant label follow the selected mode.
 3. Choose **New chat** in the header. The conversation clears.
-4. With a saved conversation open, send a question. UniMind starts a new chat instead of appending
-   to the saved one, because `POST /chat` does not save messages yet.
-
-The first two steps need populated history, which still requires the PostgreSQL conversation
-repository or the fixed mock tokens used by tests.
+4. Ask a question and a follow-up. The chat appears under **Recent chats** after the first answer,
+   and the follow-up is added to the same conversation.
+5. With a saved conversation open, send a question. UniMind starts a new chat instead of appending
+   to the saved one.
 
 Check the generated client too:
 

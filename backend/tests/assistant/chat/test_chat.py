@@ -294,6 +294,49 @@ def test_streamed_chat_is_saved_when_done(chat, monkeypatch, db):
     )
 
 
+@pytest.mark.parametrize("stream", [False, True])
+def test_graduation_credits_use_the_saved_record(chat, catalog, monkeypatch, db, stream):
+    def unexpected_pipeline(*args, **kwargs):
+        pytest.fail("Graduation credit totals should come from the audit")
+
+    monkeypatch.setattr(pipeline, "answer", unexpected_pipeline)
+    monkeypatch.setattr(pipeline, "stream", unexpected_pipeline)
+    catalog["program"].total_credits = 136
+    chat.student.curriculum_id = catalog["curriculum"].id
+    chat.student.record_source = "self"
+    for code, status, grade in [("TST 101", "completed", "B"), ("TST 102", "in_progress", None)]:
+        course = db.scalar(select(Course).where(Course.code == code))
+        db.add(
+            Enrollment(
+                student_id=chat.student.id,
+                course_id=course.id,
+                term="Fall 2024",
+                status=status,
+                grade=grade,
+            )
+        )
+    db.commit()
+
+    response = chat.client.post(
+        "/chat",
+        json={
+            "mode": "academic",
+            "question": "how many credit hours i still have to graduate",
+            "stream": stream,
+        },
+        headers=chat.headers,
+    )
+
+    assert response.status_code == 200
+    result = (
+        json.loads(response.text.split("event: done\ndata: ")[1]) if stream else response.json()
+    )
+    assert "requires 136 credit hours" in result["answer"]
+    assert "earned 3 toward graduation, with 133 remaining" in result["answer"]
+    assert "3 credit hours in progress" in result["answer"]
+    assert saved(db, chat.student)[0][2][-1] == ("assistant", result["answer"])
+
+
 # Academic mode passes the student's record; Docs mode never reads it.
 def test_academic_mode_uses_the_students_record(chat, answers, catalog, monkeypatch, db):
     monkeypatch.setitem(student_repository._PROGRAM_CODES, "BSc Testing", "bsc-test")

@@ -40,6 +40,10 @@ python -m scripts.retrieval "How do I request an enrollment letter?" --kind proc
 
 ## Extract the bylaw catalogs
 
+Use `python -m scripts.seed --itcs` to load both curricula for AI, Biomedical Informatics
+and Computer Science into PostgreSQL. Local Docker startup runs this command. Onboarding
+selects the curriculum based on the student's NU ID once they choose their major.
+
 From `backend/`, generate AI 2019, Biomedical Informatics 2018, and Computer Science 2017.
 Use `ai`, `bi`, or `cs` in place of `all` for one program.
 

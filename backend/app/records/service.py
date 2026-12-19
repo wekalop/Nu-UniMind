@@ -9,7 +9,7 @@ from collections import Counter
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.catalog.service import get_curriculum
+from app.catalog.service import cohort_curriculum, get_curriculum
 from app.core.errors import AppError, NotFoundError, UnauthorizedError
 from app.db.models import (
     Course,
@@ -40,7 +40,8 @@ def save_record(db: Session, student_id: str, record: StudentRecordIn) -> Studen
     program = db.get(Program, record.program_id)
     if program is None or program.faculty_id != record.faculty_id:
         raise NotFoundError("Program not found in this faculty")
-    curriculum = get_curriculum(db, record.program_id, record.curriculum_version)
+    version = cohort_curriculum(program.name, student.student_no) or record.curriculum_version
+    curriculum = get_curriculum(db, record.program_id, version)
 
     course_ids = {c.code: c.id for c in _catalog(db, curriculum.id).values()}
     unknown = sorted({course.code for course in record.courses} - course_ids.keys())
@@ -99,7 +100,11 @@ def save_record(db: Session, student_id: str, record: StudentRecordIn) -> Studen
     student.curriculum_id = curriculum.id
     student.record_source = record.source
     db.commit()
-    return StudentRecord(**record.model_dump(exclude={"courses"}), courses=courses)
+    return StudentRecord(
+        **record.model_dump(exclude={"courses", "curriculum_version"}),
+        curriculum_version=curriculum.version,
+        courses=courses,
+    )
 
 
 # The student behind the token; a token for a deleted account is no longer valid.
@@ -147,18 +152,21 @@ def save_profile(db: Session, student_id: str, body: ProfileIn) -> Profile:
 
 
 def _curriculum_id(db: Session, student: Student, curriculum_id: int | None) -> int:
-    if student.curriculum_id and curriculum_id not in (None, student.curriculum_id):
-        raise AppError("Use your current curriculum", status_code=409)
-    selected = student.curriculum_id or curriculum_id
+    selected = curriculum_id or student.curriculum_id
     if not selected:
         raise AppError("Select a curriculum first", status_code=422)
-    if not student.curriculum_id and student.student_no:
-        curriculum = db.get(Curriculum, selected)
-        if not curriculum:
-            raise AppError("Unknown curriculum", status_code=422)
-        cohort = student.student_no[:2]
-        if curriculum.program.name == "BSc Artificial Intelligence" and "19" <= cohort <= "24":
-            selected = get_curriculum(db, curriculum.program_id, "2019").id
+    curriculum = db.get(Curriculum, selected)
+    if not curriculum:
+        raise AppError("Unknown curriculum", status_code=422)
+    version = cohort_curriculum(curriculum.program.name, student.student_no)
+    if version:
+        selected = get_curriculum(db, curriculum.program_id, version).id
+    if (
+        student.curriculum_id
+        and student.record_source != "sample"
+        and selected != student.curriculum_id
+    ):
+        raise AppError("Your saved record uses a different curriculum.", status_code=409)
     return selected
 
 

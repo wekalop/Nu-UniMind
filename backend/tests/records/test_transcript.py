@@ -9,10 +9,12 @@ from app.auth.service import create_access_token
 from app.db.models import (
     Base,
     Course,
+    CoursePrerequisite,
     Curriculum,
     CurriculumCourse,
     Enrollment,
     Program,
+    Requirement,
     Student,
     StudentCredential,
     TranscriptTerm,
@@ -81,11 +83,13 @@ def records(client):
         Student,
         StudentCredential,
         Course,
+        CoursePrerequisite,
         CurriculumCourse,
         Enrollment,
         TranscriptTerm,
         Curriculum,
         Program,
+        Requirement,
     ]
     Base.metadata.create_all(engine, tables=[model.__table__ for model in models])
     with Session(engine) as db:
@@ -289,6 +293,24 @@ def test_student_gpa_history_uses_term_order_and_only_own_reports(client, record
     }
     assert len(data["courses"]) == 4
     assert StudentRepository.getStudentData(2, session=records)["term_history"] == []
+
+
+@pytest.mark.parametrize(
+    ("prefix", "version", "expected_course"),
+    [("24", "2019", "CS 101"), ("25", "22-23", "CS 101i")],
+)
+def test_onboarding_returns_only_the_cohort_catalog(
+    client, records, prefix, version, expected_course
+):
+    records.get(Student, 1).student_no = prefix + "0000001"
+    records.get(Curriculum, 1).version = "22-23"
+    records.commit()
+
+    response = client.get("/catalog/programs/1/onboarding-curriculum", headers=AUTH)
+
+    assert response.status_code == 200
+    assert response.json()["version"] == version
+    assert [course["code"] for course in response.json()["courses"]] == [expected_course]
 
 
 def test_invalid_pdf(client, records):

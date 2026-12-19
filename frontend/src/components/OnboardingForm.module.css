@@ -1,4 +1,4 @@
-/* Onboarding: faculty and major choices, then the course list. Shared form styles live in
+/* Onboarding: faculty and major choices, then the transcript upload. Shared form styles live in
    LoginForm.module.css. */
 
 .options {
@@ -65,83 +65,39 @@
   overflow-y: auto;
 }
 
-.group {
-  margin: 0 0 12px;
-  padding: 0;
-  border: 0;
-}
-
-.group legend {
-  padding: 8px 0;
-  color: var(--navy);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.course {
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-
-.courseName {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.courseName input {
-  flex-shrink: 0;
-  width: 18px !important;
-  min-height: 18px !important;
-  height: 18px;
-  margin-top: 2px;
-  accent-color: var(--blue);
-}
-
-.courseName span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.courseName code {
-  color: var(--blue);
-  font-size: 13px;
-}
-
-.courseName small {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.courseChoice {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 8px 0 0 28px;
-}
-
-@media (max-width: 480px) {
-  .courseChoice {
-    grid-template-columns: 1fr;
-  }
-}
-
 label.upload {
   position: relative;
   display: grid;
-  gap: 6px;
-  padding: 28px 12px;
-  border: 1px dashed var(--blue);
-  border-radius: var(--radius-sm);
-  color: var(--blue);
+  justify-items: center;
+  gap: 10px;
+  padding: 28px 16px;
+  border: 2px dashed var(--blue);
+  border-radius: var(--radius-lg);
+  color: var(--navy);
   background: var(--sky-tint);
   font-weight: 600;
   text-align: center;
+}
+
+.upload:hover {
+  border-style: solid;
+}
+
+.uploadIcon {
+  width: 48px;
+  height: 48px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--blue);
+}
+
+.uploadAction {
+  padding: 8px 18px;
+  border-radius: var(--radius-sm);
+  background: var(--navy);
+  color: var(--surface);
+  font-size: 14px;
 }
 
 .upload:focus-within {
@@ -161,6 +117,10 @@ label.upload {
   color: var(--muted);
   font-size: 12px;
   font-weight: 400;
+}
+
+.uploadIssues {
+  list-style-position: inside;
 }
 
 .totals {

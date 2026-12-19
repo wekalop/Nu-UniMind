@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_student_id
 from app.catalog import service
-from app.catalog.schemas import Course, Faculty, Program
+from app.catalog.schemas import Course, Faculty, OnboardingCurriculum, Program
 from app.core.errors import ErrorResponse
 from app.db.session import get_db
 
@@ -39,3 +39,15 @@ def list_courses(
     program_id: int, version: str, db: Annotated[Session, Depends(get_db)]
 ) -> list[Course]:
     return service.list_courses(db, program_id, version)
+
+
+@router.get("/programs/{program_id}/onboarding-curriculum", responses=_not_found)
+def get_onboarding_curriculum(
+    program_id: int,
+    student_id: Annotated[str, Depends(get_current_student_id)],
+    db: Annotated[Session, Depends(get_db)],
+) -> OnboardingCurriculum:
+    curriculum = service.onboarding_curriculum(db, int(student_id), program_id)
+    return OnboardingCurriculum(
+        version=curriculum.version, courses=service.list_courses(db, program_id, curriculum.version)
+    )

@@ -640,6 +640,73 @@
         }
       }
     },
+    "/catalog/programs/{program_id}/onboarding-curriculum": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Get Onboarding Curriculum",
+        "operationId": "get_onboarding_curriculum_catalog_programs__program_id__onboarding_curriculum_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "program_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Program Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingCurriculum"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "tags": [
@@ -2922,6 +2989,27 @@
         ],
         "title": "NewStudent",
         "description": "A new student account. The email must be a university address."
+      },
+      "OnboardingCurriculum": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/Course"
+            },
+            "type": "array",
+            "title": "Courses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "courses"
+        ],
+        "title": "OnboardingCurriculum"
       },
       "PlanCourse": {
         "properties": {

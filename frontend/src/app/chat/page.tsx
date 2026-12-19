@@ -534,13 +534,6 @@ export default function ChatPage() {
             )}
 
             <div className={styles.composerArea}>
-              {activeConversation && (
-                <p className={styles.historyNotice}>
-                  You are viewing a saved conversation.
-                  Sending a question starts a new chat.
-                </p>
-              )}
-
               {error && (
                 <p
                   className={styles.error}

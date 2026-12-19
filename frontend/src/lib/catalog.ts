@@ -6,6 +6,11 @@ import type { components } from "@/lib/api-schema";
 export type Faculty = components["schemas"]["Faculty"];
 export type Program = components["schemas"]["Program"];
 export type Course = components["schemas"]["Course"];
+type OnboardingCurriculum = components["schemas"]["OnboardingCurriculum"];
+
+export function getOnboardingCurriculum(programId: number): Promise<OnboardingCurriculum> {
+  return apiFetch<OnboardingCurriculum>(`/catalog/programs/${programId}/onboarding-curriculum`);
+}
 
 // GET /catalog/faculties: every faculty.
 export async function listFaculties(): Promise<Faculty[]> {

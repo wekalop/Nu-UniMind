@@ -65,3 +65,4 @@ class Profile(BaseModel):
     program: str | None = Field(default=None, examples=["BSc Artificial Intelligence"])
     curriculum_version: str | None = Field(default=None, examples=["2019"])
     record_source: Literal["self", "sample"] | None = None
+    transcript_reminder_term: str | None = None

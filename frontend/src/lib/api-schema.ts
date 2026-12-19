@@ -326,10 +326,18 @@ export interface paths {
         get: operations["get_conversation_conversations__conversation_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Conversation
+         * @description Delete one of the signed-in student's conversations.
+         */
+        delete: operations["delete_conversation_conversations__conversation_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename Conversation
+         * @description Rename one of the signed-in student's conversations.
+         */
+        patch: operations["rename_conversation_conversations__conversation_id__patch"];
         trace?: never;
     };
     "/admin/login": {
@@ -416,7 +424,10 @@ export interface components {
              */
             created_at: string;
         };
-        /** ChatRequest */
+        /**
+         * ChatRequest
+         * @description Leave `conversation_id` out to start a new conversation; send it to continue one.
+         */
         ChatRequest: {
             /**
              * Mode
@@ -430,6 +441,11 @@ export interface components {
              * @default false
              */
             stream: boolean;
+            /**
+             * Conversation Id
+             * @example 12
+             */
+            conversation_id?: number | null;
         };
         /**
          * ChatResponse
@@ -446,6 +462,11 @@ export interface components {
              * @default []
              */
             suggestions: components["schemas"]["Suggestion"][];
+            /**
+             * Conversation Id
+             * @description The conversation this answer was saved to.
+             */
+            conversation_id?: number | null;
         };
         /**
          * Check
@@ -495,6 +516,17 @@ export interface components {
             conversations: components["schemas"]["ConversationSummary"][];
             /** Total */
             total: number;
+        };
+        /**
+         * ConversationRename
+         * @description New title for a conversation. Blank titles are rejected.
+         */
+        ConversationRename: {
+            /**
+             * Title
+             * @example Retake policy for failed courses
+             */
+            title: string;
         };
         /**
          * ConversationSummary
@@ -663,6 +695,8 @@ export interface components {
             curriculum_version?: string | null;
             /** Record Source */
             record_source?: ("self" | "sample") | null;
+            /** Transcript Reminder Term */
+            transcript_reminder_term?: string | null;
         };
         /**
          * ProfileIn
@@ -1554,7 +1588,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request body */
+            /** @description Conversation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request body, or a conversation of the other assistant */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1662,6 +1705,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_conversation_conversations__conversation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conversation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_conversation_conversations__conversation_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationSummary"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conversation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

@@ -77,6 +77,16 @@ def test_gpa_is_weighted_and_skips_pass_grades():
     assert group(result, "Electives").earned_credits == 3
 
 
+def test_a_plus_counts_in_the_gpa_at_four_grade_points():
+    result = audit(
+        Attempt("TST 101", "Fall 2024", "completed", "A+"),
+        Attempt("TST 102", "Fall 2024", "completed", "C"),
+    )
+
+    assert result.gpa.gpa == 3.0
+    assert result.gpa.graded_credits == 6
+
+
 # An F earns no credits but counts in the GPA, also while its retake is in progress.
 def test_failed_course_counts_in_gpa_until_retaken():
     failed = Attempt("TST 101", "Fall 2024", "completed", "F")

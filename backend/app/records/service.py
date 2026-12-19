@@ -3,6 +3,7 @@
 Plain Python, no FastAPI imports, callable from tests and other modules.
 """
 
+import re
 from collections import Counter
 
 from sqlalchemy import delete, select
@@ -10,13 +11,30 @@ from sqlalchemy.orm import Session
 
 from app.catalog.service import get_curriculum
 from app.core.errors import AppError, NotFoundError, UnauthorizedError
-from app.db.models import Course, CurriculumCourse, Enrollment, Program, Student
+from app.db.models import (
+    Course,
+    Curriculum,
+    CurriculumCourse,
+    Enrollment,
+    Program,
+    Student,
+    TranscriptTerm,
+)
 from app.records.reminders import transcript_reminder_term
-from app.records.schemas import Profile, ProfileIn, StudentRecord, StudentRecordIn
+from app.records.schemas import (
+    CourseSuggestion,
+    Profile,
+    ProfileIn,
+    RecordCourse,
+    StudentRecord,
+    StudentRecordIn,
+    Transcript,
+    TranscriptPreview,
+)
+from app.records.transcript import extract_transcript
 
 
-# PUT /me/record: replace the student's record with the one from onboarding. The program must
-# belong to the faculty, and every course must be in the chosen curriculum.
+# Manual edits replace manual rows. Confirmed attempts belong to the uploaded reports.
 def save_record(db: Session, student_id: str, record: StudentRecordIn) -> StudentRecord:
     student = _student(db, student_id)
     program = db.get(Program, record.program_id)
@@ -24,13 +42,7 @@ def save_record(db: Session, student_id: str, record: StudentRecordIn) -> Studen
         raise NotFoundError("Program not found in this faculty")
     curriculum = get_curriculum(db, record.program_id, record.curriculum_version)
 
-    course_ids = dict(
-        db.execute(
-            select(Course.code, Course.id)
-            .join(CurriculumCourse, CurriculumCourse.course_id == Course.id)
-            .where(CurriculumCourse.curriculum_id == curriculum.id)
-        ).all()
-    )
+    course_ids = {c.code: c.id for c in _catalog(db, curriculum.id).values()}
     unknown = sorted({course.code for course in record.courses} - course_ids.keys())
     if unknown:
         raise AppError(
@@ -50,7 +62,30 @@ def save_record(db: Session, student_id: str, record: StudentRecordIn) -> Studen
             status_code=422,
         )
 
-    db.execute(delete(Enrollment).where(Enrollment.student_id == student.id))
+    imported = db.execute(
+        select(Enrollment, Course.code)
+        .join(Course)
+        .where(Enrollment.student_id == student.id, Enrollment.reported_credits.is_not(None))
+    ).all()
+    if imported and (student.curriculum_id != curriculum.id or record.source == "sample"):
+        raise AppError("This would replace confirmed transcripts", status_code=409)
+    manual = {(c.code, c.term): c for c in record.courses}
+    courses = list(record.courses)
+    for attempt, code in imported:
+        saved = RecordCourse(
+            code=code, term=attempt.term, grade=attempt.grade, status=attempt.status
+        )
+        submitted = manual.pop((code, attempt.term), None)
+        if submitted is None:
+            courses.append(saved)
+        elif submitted != saved:
+            raise AppError("Correct this grade through the transcript review", status_code=409)
+
+    db.execute(
+        delete(Enrollment).where(
+            Enrollment.student_id == student.id, Enrollment.reported_credits.is_(None)
+        )
+    )
     db.add_all(
         Enrollment(
             student_id=student.id,
@@ -59,12 +94,12 @@ def save_record(db: Session, student_id: str, record: StudentRecordIn) -> Studen
             status=course.status,
             grade=course.grade,
         )
-        for course in record.courses
+        for course in manual.values()
     )
     student.curriculum_id = curriculum.id
     student.record_source = record.source
     db.commit()
-    return StudentRecord(**record.model_dump())
+    return StudentRecord(**record.model_dump(exclude={"courses"}), courses=courses)
 
 
 # The student behind the token; a token for a deleted account is no longer valid.
@@ -109,3 +144,141 @@ def save_profile(db: Session, student_id: str, body: ProfileIn) -> Profile:
     student.student_no = body.student_no
     db.commit()
     return _profile(db, student)
+
+
+def _curriculum_id(db: Session, student: Student, curriculum_id: int | None) -> int:
+    if student.curriculum_id and curriculum_id not in (None, student.curriculum_id):
+        raise AppError("Use your current curriculum", status_code=409)
+    selected = student.curriculum_id or curriculum_id
+    if not selected:
+        raise AppError("Select a curriculum first", status_code=422)
+    if not student.curriculum_id and student.student_no:
+        curriculum = db.get(Curriculum, selected)
+        if not curriculum:
+            raise AppError("Unknown curriculum", status_code=422)
+        cohort = student.student_no[:2]
+        if curriculum.program.name == "BSc Artificial Intelligence" and "19" <= cohort <= "24":
+            selected = get_curriculum(db, curriculum.program_id, "2019").id
+    return selected
+
+
+def _catalog(db: Session, selected: int) -> dict[str, Course]:
+    courses = db.scalars(
+        select(Course).join(CurriculumCourse).where(CurriculumCourse.curriculum_id == selected)
+    )
+    catalog = {"".join(c.code.upper().split()): c for c in courses}
+    if not catalog:
+        raise AppError("No courses found for this curriculum", status_code=422)
+    return catalog
+
+
+def _match_course(code: str, catalog: dict[str, Course]) -> Course | None:
+    key = "".join(code.upper().split())
+    if key in catalog:
+        return catalog[key]
+    if "/" in key:
+        first, alternate = key.split("/", 1)
+        prefix = re.match(r"[A-Z]+", first)
+        if prefix and alternate and alternate[0].isdigit():
+            matches = [catalog[k] for k in {first, prefix[0] + alternate} if k in catalog]
+            return matches[0] if len(matches) == 1 else None
+    if len(key) >= 2 and key[-1].isalpha() and key[-2].isdigit():
+        return catalog.get(key[:-1])
+    return None
+
+
+def _suggest_courses(title: str, catalog: dict[str, Course]) -> list[Course]:
+    def words(name: str) -> set[str]:
+        return set(re.findall(r"\w+", name.casefold())) - {"and", "to", "of", "the"}
+
+    source = words(title)
+    matches = []
+    for course in catalog.values():
+        target = words(course.title)
+        shared = len(source & target)
+        if (source and source == target) or (
+            shared >= 2 and shared / max(len(source), len(target)) >= 2 / 3
+        ):
+            matches.append(course)
+    return matches
+
+
+def preview_transcript(
+    db: Session, student_id: str, pdf: bytes, curriculum_id: int | None
+) -> TranscriptPreview:
+    student = _student(db, student_id)
+    report = extract_transcript(pdf)
+    selected = _curriculum_id(db, student, curriculum_id)
+    catalog = _catalog(db, selected)
+    unmatched = []
+    suggestions = {}
+    for row in report.courses:
+        course = _match_course(row.code, catalog)
+        if course:
+            row.code = course.code
+        else:
+            unmatched.append(row.code)
+            candidates = _suggest_courses(row.title, catalog)
+            if candidates:
+                suggestions[row.code] = [
+                    CourseSuggestion(code=c.code, title=c.title) for c in candidates
+                ]
+    return TranscriptPreview(
+        **report.model_dump(),
+        curriculum_id=selected,
+        curriculum_version=db.get(Curriculum, selected).version,
+        unmatched_codes=unmatched,
+        suggestions=suggestions,
+    )
+
+
+def confirm_transcript(
+    db: Session, student_id: str, report: Transcript, curriculum_id: int | None
+) -> Transcript:
+    student = _student(db, student_id)
+    selected = _curriculum_id(db, student, curriculum_id)
+    catalog = _catalog(db, selected)
+    matched = {}
+    for row in report.courses:
+        course = _match_course(row.code, catalog)
+        if not course and row.confirmed_code:
+            course = next(
+                (c for c in _suggest_courses(row.title, catalog) if c.code == row.confirmed_code),
+                None,
+            )
+        if not course:
+            raise AppError(
+                "Confirm, correct or remove unmatched courses before saving", status_code=422
+            )
+        if course.id in matched:
+            raise AppError("Duplicate course in this term", status_code=422)
+        row.code = course.code
+        matched[course.id] = row
+
+    if student.record_source == "sample":
+        db.execute(delete(Enrollment).where(Enrollment.student_id == student.id))
+    existing = db.scalars(
+        select(Enrollment).where(
+            Enrollment.student_id == student.id, Enrollment.term == report.term
+        )
+    )
+    attempts = {item.course_id: item for item in existing}
+    for course_id, row in matched.items():
+        attempt = attempts.get(course_id)
+        if attempt is None:
+            attempt = Enrollment(student_id=student.id, course_id=course_id, term=report.term)
+            db.add(attempt)
+        attempt.reported_credits = row.credits
+        if row.grade == "W":
+            attempt.status = "withdrawn"
+        elif row.grade in (None, "I", "IP"):
+            attempt.status = "in_progress"
+        else:
+            attempt.status = "completed"
+        attempt.grade = row.grade if attempt.status == "completed" else None
+
+    db.merge(TranscriptTerm(student_id=student.id, **report.model_dump(exclude={"courses"})))
+    student.curriculum_id = selected
+    student.record_source = "self"
+    db.commit()
+    return report

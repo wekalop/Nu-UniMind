@@ -443,7 +443,9 @@ export interface components {
         };
         /**
          * AuditCourse
-         * @description `grade` and `term` come from the attempt that counts: the latest one.
+         * @description `grade` and `term` come from the attempt that counts: the latest one. `elective` names the
+         *     elective choice the course fills (or could fill). `counted` is false for an elective taken
+         *     beyond what its choice needs: it still counts in the GPA, but not toward the credits.
          */
         AuditCourse: {
             /**
@@ -464,6 +466,16 @@ export interface components {
             grade?: string | null;
             /** Term */
             term?: string | null;
+            /**
+             * Elective
+             * @example Humanities
+             */
+            elective?: string | null;
+            /**
+             * Counted
+             * @default true
+             */
+            counted: boolean;
         };
         /**
          * AuditSource
@@ -643,7 +655,7 @@ export interface components {
         };
         /**
          * CreditsAudit
-         * @description Earned and in-progress credits against the program total.
+         * @description Counted credits against the program total: an extra elective adds nothing.
          */
         CreditsAudit: {
             /**
@@ -657,6 +669,38 @@ export interface components {
             earned_credits: number;
             /** In Progress Credits */
             in_progress_credits: number;
+            source: components["schemas"]["AuditSource"];
+        };
+        /**
+         * ElectiveAudit
+         * @description Counted in courses when `required_courses` is set ("choose 3"), otherwise in credits.
+         *     `compulsory` lists the courses the choice also needs, such as a track's required courses.
+         */
+        ElectiveAudit: {
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "complete" | "in_progress" | "remaining" | "unresolved";
+            /** Track */
+            track?: string | null;
+            /** Required Credits */
+            required_credits: number;
+            /** Required Courses */
+            required_courses?: number | null;
+            /** Earned Credits */
+            earned_credits: number;
+            /** In Progress Credits */
+            in_progress_credits: number;
+            /** Earned Courses */
+            earned_courses: number;
+            /**
+             * Compulsory
+             * @default []
+             */
+            compulsory: string[];
             source: components["schemas"]["AuditSource"];
         };
         /** ErrorDetail */
@@ -916,6 +960,11 @@ export interface components {
             in_progress_credits: number;
             /** Courses */
             courses: components["schemas"]["AuditCourse"][];
+            /**
+             * Electives
+             * @default []
+             */
+            electives: components["schemas"]["ElectiveAudit"][];
             source: components["schemas"]["AuditSource"];
         };
         /** ResetPasswordRequest */

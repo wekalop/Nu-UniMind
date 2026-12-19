@@ -1697,6 +1697,25 @@
               }
             ],
             "title": "Term"
+          },
+          "elective": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elective",
+            "examples": [
+              "Humanities"
+            ]
+          },
+          "counted": {
+            "type": "boolean",
+            "title": "Counted",
+            "default": true
           }
         },
         "type": "object",
@@ -1707,7 +1726,7 @@
           "state"
         ],
         "title": "AuditCourse",
-        "description": "`grade` and `term` come from the attempt that counts: the latest one."
+        "description": "`grade` and `term` come from the attempt that counts: the latest one. `elective` names the\nelective choice the course fills (or could fill). `counted` is false for an elective taken\nbeyond what its choice needs: it still counts in the GPA, but not toward the credits."
       },
       "AuditSource": {
         "properties": {
@@ -2087,7 +2106,86 @@
           "source"
         ],
         "title": "CreditsAudit",
-        "description": "Earned and in-progress credits against the program total."
+        "description": "Counted credits against the program total: an extra elective adds nothing."
+      },
+      "ElectiveAudit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "in_progress",
+              "remaining",
+              "unresolved"
+            ],
+            "title": "Status"
+          },
+          "track": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track"
+          },
+          "required_credits": {
+            "type": "integer",
+            "title": "Required Credits"
+          },
+          "required_courses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Courses"
+          },
+          "earned_credits": {
+            "type": "integer",
+            "title": "Earned Credits"
+          },
+          "in_progress_credits": {
+            "type": "integer",
+            "title": "In Progress Credits"
+          },
+          "earned_courses": {
+            "type": "integer",
+            "title": "Earned Courses"
+          },
+          "compulsory": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Compulsory",
+            "default": []
+          },
+          "source": {
+            "$ref": "#/components/schemas/AuditSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "required_credits",
+          "earned_credits",
+          "in_progress_credits",
+          "earned_courses",
+          "source"
+        ],
+        "title": "ElectiveAudit",
+        "description": "Counted in courses when `required_courses` is set (\"choose 3\"), otherwise in credits.\n`compulsory` lists the courses the choice also needs, such as a track's required courses."
       },
       "ErrorDetail": {
         "properties": {
@@ -2721,6 +2819,14 @@
             },
             "type": "array",
             "title": "Courses"
+          },
+          "electives": {
+            "items": {
+              "$ref": "#/components/schemas/ElectiveAudit"
+            },
+            "type": "array",
+            "title": "Electives",
+            "default": []
           },
           "source": {
             "$ref": "#/components/schemas/AuditSource"

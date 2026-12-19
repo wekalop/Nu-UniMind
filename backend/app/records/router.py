@@ -2,14 +2,22 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Body, Depends
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_student_id
+from app.catalog.service import get_curriculum
 from app.core.errors import ErrorResponse
 from app.db.session import get_db
 from app.records import service
-from app.records.schemas import Profile, ProfileIn, StudentRecord, StudentRecordIn
+from app.records.schemas import (
+    Profile,
+    ProfileIn,
+    StudentRecord,
+    StudentRecordIn,
+    Transcript,
+    TranscriptPreview,
+)
 
 router = APIRouter(prefix="/me", tags=["records"])
 
@@ -44,13 +52,14 @@ def save_profile(
     return service.save_profile(db, student_id, body)
 
 
-# PUT /me/record: save the record from onboarding, replacing any earlier one.
+# PUT /me/record: replace manual entries and keep confirmed transcripts.
 @router.put(
     "/record",
     response_model=StudentRecord,
     responses={
         **_unauthorized,
         404: {"model": ErrorResponse, "description": "Program or curriculum version not found"},
+        409: {"model": ErrorResponse, "description": "Conflict with a confirmed transcript"},
         422: {
             "model": ErrorResponse,
             "description": "Invalid body, a course outside the curriculum or listed twice",
@@ -63,3 +72,29 @@ def save_record(
     db: Annotated[Session, Depends(get_db)],
 ) -> StudentRecord:
     return service.save_record(db, student_id, body)
+
+
+@router.post("/transcripts/preview", responses={**_unauthorized, **_invalid_body})
+def preview_transcript(
+    pdf: Annotated[bytes, Body(media_type="application/pdf")],
+    student_id: Annotated[str, Depends(get_current_student_id)],
+    db: Annotated[Session, Depends(get_db)],
+    curriculum_id: int | None = None,
+    program_id: int | None = None,
+    version: str | None = None,
+) -> TranscriptPreview:
+    """Preview a report using the selected program and version or the saved curriculum."""
+    if program_id is not None and version is not None:
+        curriculum_id = get_curriculum(db, program_id, version).id
+    return service.preview_transcript(db, student_id, pdf, curriculum_id)
+
+
+@router.put("/transcripts", responses={**_unauthorized, **_invalid_body})
+def confirm_transcript(
+    body: Transcript,
+    student_id: Annotated[str, Depends(get_current_student_id)],
+    db: Annotated[Session, Depends(get_db)],
+    curriculum_id: int | None = None,
+) -> Transcript:
+    """Save reviewed lectures for one term, leaving other attempts intact."""
+    return service.confirm_transcript(db, student_id, body, curriculum_id)

@@ -4,7 +4,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-Grade = Literal["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F", "P"]
+Grade = Literal["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F", "P"]
 
 
 # One course on the record.
@@ -66,3 +66,32 @@ class Profile(BaseModel):
     curriculum_version: str | None = Field(default=None, examples=["2019"])
     record_source: Literal["self", "sample"] | None = None
     transcript_reminder_term: str | None = None
+
+
+class Lecture(BaseModel):
+    code: str = Field(min_length=1, max_length=30)
+    title: str = Field(max_length=300)
+    confirmed_code: str | None = Field(default=None, max_length=30)
+    credits: float = Field(ge=0, allow_inf_nan=False)
+    grade: Grade | Literal["W", "I", "IP"] | None = None
+
+
+class Transcript(BaseModel):
+    term: str = Field(pattern=r"^(Fall|Spring|Summer) [0-9]{4}$")
+    attempted_credits: float = Field(ge=0, allow_inf_nan=False)
+    earned_credits: float = Field(ge=0, allow_inf_nan=False)
+    term_gpa: float = Field(ge=0, allow_inf_nan=False)
+    overall_gpa: float = Field(ge=0, allow_inf_nan=False)
+    courses: list[Lecture] = Field(min_length=1)
+
+
+class CourseSuggestion(BaseModel):
+    code: str
+    title: str
+
+
+class TranscriptPreview(Transcript):
+    curriculum_id: int
+    curriculum_version: str
+    unmatched_codes: list[str]
+    suggestions: dict[str, list[CourseSuggestion]]

@@ -5,7 +5,7 @@ Plain Python, no FastAPI imports, callable from tests and other modules.
 
 import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from functools import lru_cache
 
 from app.assistant.chat.schemas import (
@@ -18,12 +18,14 @@ from app.assistant.chat.schemas import (
 )
 from app.assistant.rag import llm
 from app.assistant.rag.prompt import (
+    REWRITE_PROMPT,
     build_card_prompt,
     build_prompt,
+    build_rewrite_prompt,
     card_system_prompt,
     system_prompt,
 )
-from app.assistant.rag.schemas import AnswerCard, StudentContext
+from app.assistant.rag.schemas import AnswerCard, StudentContext, Turn
 from app.assistant.vector.schemas import SearchResult
 from app.assistant.vector.service import VectorStore
 from app.core.errors import AppError
@@ -69,12 +71,33 @@ def _search(question: str, mode: Mode, student: StudentContext) -> list[SearchRe
         ) from error
 
 
-# The message for the LLM; Academic mode also says who the student is.
+# The question as it reads without the conversation, for the search: "What about its credit
+# hours?" becomes "What are the credit hours of AIS 301 Machine Learning?". The first question of
+# a chat skips this, and a failed rewrite falls back to the student's own words.
+def _standalone(question: str, history: Sequence[Turn]) -> str:
+    if not history:
+        return question
+    try:
+        rewritten = llm.generate(REWRITE_PROMPT, build_rewrite_prompt(question, history))
+    except Exception:
+        logger.warning("Question rewrite failed; using the original question", exc_info=True)
+        return question
+    lines = rewritten.strip().splitlines()
+    return lines[0].strip().strip('"') if lines and lines[0].strip() else question
+
+
+# The message for the LLM; Academic mode also says who the student is, and a follow-up carries
+# the recent conversation and its rewritten form.
 def _prompt(
-    question: str, mode: Mode, passages: list[SearchResult], student: StudentContext
+    question: str,
+    mode: Mode,
+    passages: list[SearchResult],
+    student: StudentContext,
+    history: Sequence[Turn] = (),
+    standalone: str | None = None,
 ) -> str:
     about = student.description if mode == "academic" else None
-    return build_prompt(question, passages, about)
+    return build_prompt(question, passages, about, history, standalone)
 
 
 # A short, readable excerpt for a source card: the PDF's line wraps joined into spaces,
@@ -95,11 +118,9 @@ def _not_found(mode: Mode) -> ChatResponse:
 
 
 # Ask the LLM, turning any provider failure into a clear 503.
-def _ask_llm(
-    question: str, mode: Mode, passages: list[SearchResult], student: StudentContext
-) -> str:
+def _ask_llm(mode: Mode, prompt: str) -> str:
     try:
-        return llm.generate(system_prompt(mode), _prompt(question, mode, passages, student))
+        return llm.generate(system_prompt(mode), prompt)
     except Exception as error:
         logger.exception("LLM call failed")
         raise AppError(
@@ -200,28 +221,40 @@ def _finish(
 
 
 # The whole flow: search the documents for this mode, ask the LLM, return the answer and sources.
-# `student` says who is asking in Academic mode; Docs mode ignores it.
-def answer(question: str, mode: Mode, student: StudentContext = NO_RECORD) -> ChatResponse:
-    passages = _search(question, mode, student)
+# `student` says who is asking in Academic mode; Docs mode ignores it. `history` holds the
+# recent messages when the student continues a conversation.
+def answer(
+    question: str,
+    mode: Mode,
+    student: StudentContext = NO_RECORD,
+    history: Sequence[Turn] = (),
+) -> ChatResponse:
+    standalone = _standalone(question, history)
+    passages = _search(standalone, mode, student)
     if not passages:
         return _not_found(mode)
-    text = _ask_llm(question, mode, passages, student)
+    prompt = _prompt(question, mode, passages, student, history, standalone)
+    text = _ask_llm(mode, prompt)
     if not text:
         return _not_found(mode)
-    return _finish(question, mode, text, passages, student)
+    return _finish(standalone, mode, text, passages, student)
 
 
 # The same flow, yielding the answer text as it is written and the full response last.
 def stream(
-    question: str, mode: Mode, student: StudentContext = NO_RECORD
+    question: str,
+    mode: Mode,
+    student: StudentContext = NO_RECORD,
+    history: Sequence[Turn] = (),
 ) -> Iterator[str | ChatResponse]:
-    passages = _search(question, mode, student)
+    standalone = _standalone(question, history)
+    passages = _search(standalone, mode, student)
     if not passages:
         yield _not_found(mode)
         return
     parts: list[str] = []
     try:
-        prompt = _prompt(question, mode, passages, student)
+        prompt = _prompt(question, mode, passages, student, history, standalone)
         for text in llm.stream(system_prompt(mode), prompt):
             parts.append(text)
             yield text
@@ -233,4 +266,4 @@ def stream(
             status_code=503,
         ) from error
     text = "".join(parts).strip()
-    yield _finish(question, mode, text, passages, student) if text else _not_found(mode)
+    yield _finish(standalone, mode, text, passages, student) if text else _not_found(mode)

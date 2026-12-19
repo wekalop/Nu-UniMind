@@ -20,7 +20,7 @@ from app.assistant.chat.schemas import (
     Suggestion,
 )
 from app.assistant.rag import pipeline
-from app.assistant.rag.schemas import StudentContext
+from app.assistant.rag.schemas import StudentContext, Turn
 from app.conversations.service import title_from_question
 from app.core.errors import AppError, NotFoundError
 from app.core.logging import request_id_var
@@ -29,6 +29,9 @@ from app.db.models import Conversation, Student
 from app.db.student_repository import StudentCourseData, StudentRepository
 
 logger = logging.getLogger(__name__)
+
+# How much of the conversation a follow-up sees: about three question and answer pairs.
+HISTORY_MESSAGES = 6
 
 # Sample answers shown in the API docs (docs/openapi.json). Real answers come from the pipeline.
 EXAMPLE_ANSWERS: dict[Mode, ChatResponse] = {
@@ -164,10 +167,25 @@ def _context(db: Session, student_id: str, request: ChatRequest) -> StudentConte
     return student_context(db, student_id) if request.mode == "academic" else pipeline.NO_RECORD
 
 
+# The last messages of the conversation being continued, oldest first. The repository reads
+# only the student's own conversation, and `check_conversation` has already checked it.
+def _history(db: Session, student_id: str, request: ChatRequest) -> list[Turn]:
+    if request.conversation_id is None:
+        return []
+    conversation = ConversationRepository.get_conversation(
+        student_id, request.conversation_id, session=db
+    )
+    return [
+        Turn(role=message["role"], content=message["content"])
+        for message in conversation["messages"][-HISTORY_MESSAGES:]
+    ]
+
+
 # Answer one question through the RAG pipeline for the chosen assistant, then save it.
 def answer(db: Session, student_id: str, request: ChatRequest) -> ChatResponse:
     context = _context(db, student_id, request)
-    response = pipeline.answer(request.question, request.mode, context)
+    history = _history(db, student_id, request)
+    response = pipeline.answer(request.question, request.mode, context, history=history)
     return _save(db, student_id, request, response)
 
 
@@ -180,7 +198,8 @@ def stream(db: Session, student_id: str, request: ChatRequest) -> Iterator[str]:
 
     try:
         context = _context(db, student_id, request)
-        for item in pipeline.stream(request.question, request.mode, context):
+        history = _history(db, student_id, request)
+        for item in pipeline.stream(request.question, request.mode, context, history=history):
             if isinstance(item, ChatResponse):
                 yield event("done", _save(db, student_id, request, item).model_dump())
             else:

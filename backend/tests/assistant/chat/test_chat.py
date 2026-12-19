@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.assistant.chat import service
 from app.assistant.chat.service import EXAMPLE_ANSWERS
 from app.assistant.rag import pipeline
+from app.assistant.rag.schemas import Turn
 from app.auth.service import create_access_token
 from app.core.errors import AppError
 from app.db import student_repository
@@ -52,8 +53,8 @@ def answers(monkeypatch):
     calls = []
 
     # Record the call and return the example answer for the mode.
-    def fake(question, mode, student=pipeline.NO_RECORD):
-        calls.append((question, mode, student))
+    def fake(question, mode, student=pipeline.NO_RECORD, history=()):
+        calls.append((question, mode, student, list(history)))
         return EXAMPLE_ANSWERS[mode]
 
     monkeypatch.setattr(pipeline, "answer", fake)
@@ -88,14 +89,14 @@ def test_chat_returns_the_pipeline_answer(chat, answers, mode):
     )
 
     assert response.status_code == 200
-    assert [(q, m) for q, m, _ in answers] == [("Hi", mode)]
+    assert [(q, m) for q, m, _, _ in answers] == [("Hi", mode)]
     assert {"title", "page", "version"} <= set(response.json()["sources"][0])
 
 
 # Chat reports an unavailable pipeline.
 def test_chat_reports_an_unavailable_pipeline(chat, monkeypatch, db):
     # Stand-in for a pipeline whose LLM is down.
-    def down(*args):
+    def down(*args, **kwargs):
         raise AppError("The assistant is unavailable.", code="llm_unavailable", status_code=503)
 
     monkeypatch.setattr(pipeline, "answer", down)
@@ -129,7 +130,7 @@ def test_chat_rejects_unknown_mode(client):
 @pytest.mark.parametrize("mode", ["academic", "docs"])
 def test_chat_stream_sends_json_events_then_final_answer(chat, monkeypatch, mode):
     # The streamed text, then the final answer.
-    def chunks(question, chosen_mode, student):
+    def chunks(question, chosen_mode, student, history=()):
         assert (question, chosen_mode) == ("Hi", mode)
         yield 'Hello "student"\nأهلاً'
         yield EXAMPLE_ANSWERS[mode]
@@ -155,7 +156,7 @@ def test_chat_stream_sends_json_events_then_final_answer(chat, monkeypatch, mode
 @pytest.mark.parametrize("partial", [False, True])
 def test_chat_stream_reports_errors_without_a_done_event(chat, monkeypatch, db, partial):
     # A stream that fails, after some text when `partial`.
-    def down(question, mode, student):
+    def down(question, mode, student, history=()):
         if partial:
             yield "Partial answer"
         raise AppError("Search unavailable.", code="search_unavailable", status_code=503)
@@ -176,7 +177,9 @@ def test_chat_stream_reports_errors_without_a_done_event(chat, monkeypatch, db, 
 
 # Stream requires authentication before running pipeline.
 def test_stream_requires_authentication_before_running_pipeline(client, monkeypatch):
-    monkeypatch.setattr(pipeline, "stream", lambda *args: pytest.fail("Unauthenticated call"))
+    monkeypatch.setattr(
+        pipeline, "stream", lambda *args, **kwargs: pytest.fail("Unauthenticated call")
+    )
     response = client.post("/chat", json={"mode": "docs", "question": "Hi", "stream": True})
     assert response.status_code == 401
 
@@ -271,7 +274,7 @@ def test_chat_refuses_a_conversation_of_the_other_assistant(chat, answers):
 # A streamed answer is saved once it is complete, and the done event carries its id.
 def test_streamed_chat_is_saved_when_done(chat, monkeypatch, db):
     monkeypatch.setattr(
-        pipeline, "stream", lambda *args: iter(["Yes", EXAMPLE_ANSWERS["academic"]])
+        pipeline, "stream", lambda *args, **kwargs: iter(["Yes", EXAMPLE_ANSWERS["academic"]])
     )
 
     response = chat.client.post(
@@ -340,3 +343,64 @@ def test_program_without_bylaws_gets_the_default_context(chat, catalog, db):
     db.commit()
 
     assert service.student_context(db, str(chat.student.id)) is pipeline.NO_RECORD
+
+
+# A follow-up gets the recent messages of its conversation; a new chat gets none.
+def test_follow_up_gets_the_recent_messages(chat, answers):
+    first = chat.client.post(
+        "/chat", json={"mode": "docs", "question": "Transcript?"}, headers=chat.headers
+    ).json()
+
+    chat.client.post(
+        "/chat",
+        json={"mode": "docs", "question": "How long?", "conversation_id": first["conversation_id"]},
+        headers=chat.headers,
+    )
+
+    assert answers[0][3] == []
+    assert answers[1][3] == [
+        Turn(role="user", content="Transcript?"),
+        Turn(role="assistant", content=EXAMPLE_ANSWERS["docs"].answer),
+    ]
+
+
+# Only the last messages are sent: about three question and answer pairs.
+def test_follow_up_history_is_limited(chat, answers):
+    body = {"mode": "docs", "question": "Q1"}
+    conversation_id = chat.client.post("/chat", json=body, headers=chat.headers).json()[
+        "conversation_id"
+    ]
+    for number in range(2, 6):
+        body = {"mode": "docs", "question": f"Q{number}", "conversation_id": conversation_id}
+        chat.client.post("/chat", json=body, headers=chat.headers)
+
+    history = answers[-1][3]
+    assert len(history) == service.HISTORY_MESSAGES
+    assert [turn.content for turn in history if turn.role == "user"] == ["Q2", "Q3", "Q4"]
+
+
+# The streamed answer gets the recent messages too.
+def test_streamed_follow_up_gets_the_recent_messages(chat, answers, monkeypatch):
+    first = chat.client.post(
+        "/chat", json={"mode": "docs", "question": "Transcript?"}, headers=chat.headers
+    ).json()
+    seen = []
+
+    # Remember the history, then finish with the example answer.
+    def chunks(question, mode, student, history=()):
+        seen.append(list(history))
+        yield EXAMPLE_ANSWERS[mode]
+
+    monkeypatch.setattr(pipeline, "stream", chunks)
+    chat.client.post(
+        "/chat",
+        json={
+            "mode": "docs",
+            "question": "How long?",
+            "stream": True,
+            "conversation_id": first["conversation_id"],
+        },
+        headers=chat.headers,
+    )
+
+    assert [turn.content for turn in seen[0]] == ["Transcript?", EXAMPLE_ANSWERS["docs"].answer]

@@ -275,6 +275,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Audit */
+        get: operations["get_audit_me_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/chat": {
         parameters: {
             query?: never;
@@ -423,6 +440,56 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * AuditCourse
+         * @description `grade` and `term` come from the attempt that counts: the latest one.
+         */
+        AuditCourse: {
+            /**
+             * Code
+             * @example CSCI 101
+             */
+            code: string;
+            /** Title */
+            title: string;
+            /** Credits */
+            credits: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "passed" | "in_progress" | "failed" | "not_taken";
+            /** Grade */
+            grade?: string | null;
+            /** Term */
+            term?: string | null;
+        };
+        /**
+         * AuditSource
+         * @description The bylaw of the student's curriculum and the part of it a result applies.
+         */
+        AuditSource: {
+            /**
+             * Document
+             * @example BSc Artificial Intelligence bylaws
+             */
+            document: string;
+            /**
+             * Version
+             * @example 2019
+             */
+            version: string;
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /**
+             * Section
+             * @example Requirement groups
+             */
+            section: string;
         };
         /**
          * ChatRequest
@@ -574,6 +641,24 @@ export interface components {
              */
             prerequisites: string[];
         };
+        /**
+         * CreditsAudit
+         * @description Earned and in-progress credits against the program total.
+         */
+        CreditsAudit: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "complete" | "in_progress" | "remaining" | "unresolved";
+            /** Required Credits */
+            required_credits: number;
+            /** Earned Credits */
+            earned_credits: number;
+            /** In Progress Credits */
+            in_progress_credits: number;
+            source: components["schemas"]["AuditSource"];
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /** Code */
@@ -595,6 +680,43 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /**
+         * GpaAudit
+         * @description `gpa` is empty until the record has a course with a letter grade.
+         */
+        GpaAudit: {
+            /**
+             * Gpa
+             * @example 3.12
+             */
+            gpa: number | null;
+            /** Graded Credits */
+            graded_credits: number;
+            /**
+             * Minimum
+             * @default 2
+             */
+            minimum: number;
+            /** Meets Minimum */
+            meets_minimum: boolean | null;
+            source: components["schemas"]["AuditSource"];
+        };
+        /**
+         * GraduationAudit
+         * @description Computed from the saved record; nothing here is stored.
+         */
+        GraduationAudit: {
+            /** Program */
+            program: string;
+            /** Curriculum Version */
+            curriculum_version: string;
+            /** Record Source */
+            record_source: ("self" | "sample") | null;
+            /** Requirements */
+            requirements: components["schemas"]["RequirementAudit"][];
+            credits: components["schemas"]["CreditsAudit"];
+            gpa: components["schemas"]["GpaAudit"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -773,6 +895,28 @@ export interface components {
             email: string;
             /** Expires In Seconds */
             expires_in_seconds: number;
+        };
+        /**
+         * RequirementAudit
+         * @description Credits earned and in progress against the group's minimum.
+         */
+        RequirementAudit: {
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "complete" | "in_progress" | "remaining" | "unresolved";
+            /** Required Credits */
+            required_credits: number;
+            /** Earned Credits */
+            earned_credits: number;
+            /** In Progress Credits */
+            in_progress_credits: number;
+            /** Courses */
+            courses: components["schemas"]["AuditCourse"][];
+            source: components["schemas"]["AuditSource"];
         };
         /** ResetPasswordRequest */
         ResetPasswordRequest: {
@@ -1547,6 +1691,44 @@ export interface operations {
             };
             /** @description Invalid body, a course outside the curriculum or listed twice */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_audit_me_audit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraduationAudit"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Student record is not set up */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

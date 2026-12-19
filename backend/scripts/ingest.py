@@ -7,6 +7,7 @@ from app.assistant.vector.service import VectorStore
 
 SOURCES = Path(__file__).resolve().parents[2] / "data/sources"
 SOURCE = SOURCES / "bylaws/nu-ai-bylaws-2019.pdf"
+NEW_BYLAW_VERSION = "22-23"
 
 METADATA = DocumentMetadata(
     document_id="nu-itcs-ai-bylaws",
@@ -52,26 +53,29 @@ DOCUMENTS = {
     "ai-spec-22-23": DocumentMetadata(
         document_id="nu-itcs-ai-specification",
         title="NU Artificial Intelligence Program Specification 2022-2023",
-        kind="program_specification",
+        kind="bylaw",
         program="bsc-ai",
-        version="22-23",
+        curriculum_version=NEW_BYLAW_VERSION,
+        version=NEW_BYLAW_VERSION,
         source_file="nu-ai-specification-22-23.pdf",
     ),
     "bi-spec-22-23": DocumentMetadata(
         document_id="nu-itcs-bi-specification",
         title="NU Biomedical Informatics Program Specification 2022-2023",
-        kind="program_specification",
+        kind="bylaw",
         program="bsc-bi",
-        version="22-23",
+        curriculum_version=NEW_BYLAW_VERSION,
+        version=NEW_BYLAW_VERSION,
         source_file="nu-bi-specification-22-23.pdf",
         header_patterns=[r"^\(2020/2021\)$"],
     ),
     "cs-spec-22-23": DocumentMetadata(
         document_id="nu-itcs-cs-specification",
         title="NU Computer Science Program Specification 2022-2023",
-        kind="program_specification",
+        kind="bylaw",
         program="bsc-cs",
-        version="22-23",
+        curriculum_version=NEW_BYLAW_VERSION,
+        version=NEW_BYLAW_VERSION,
         source_file="nu-cs-specification-22-23.pdf",
         header_patterns=[r"^Program: Master of Science$", r"^\(2016/2017\)$"],
     ),
@@ -115,7 +119,9 @@ def main() -> None:
     try:
         for key in keys:
             metadata = DOCUMENTS[key]
-            folder = "bylaws" if metadata.kind == "bylaw" else "specifications"
+            folder = (
+                "specifications" if metadata.curriculum_version == NEW_BYLAW_VERSION else "bylaws"
+            )
             path = SOURCES / folder / metadata.source_file
             pages = extract_pages(path, metadata.header_patterns)
             chunks = chunk_pages(pages, metadata)

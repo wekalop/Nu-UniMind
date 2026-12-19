@@ -1,5 +1,6 @@
 import json
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -333,6 +334,43 @@ def test_academic_mode_uses_the_students_record(chat, answers, catalog, monkeypa
 
 
 # A student who skipped onboarding gets the default scope and no "met / missing" checks.
+@pytest.mark.parametrize(
+    ("program", "older_version"),
+    [("bsc-ai", "2019"), ("bsc-bi", "2018"), ("bsc-cs", "2017")],
+)
+@pytest.mark.parametrize(
+    ("student_no", "source", "expected"),
+    [
+        ("230000000", "self", "old"),
+        ("240000000", "self", "old"),
+        ("250000000", "self", "22-23"),
+        ("260000000", "self", "22-23"),
+        ("250000000", "sample", "saved"),
+        (None, "self", "saved"),
+    ],
+)
+def test_academic_scope_uses_program_and_cohort(
+    monkeypatch, program, older_version, student_no, source, expected
+):
+    data = {
+        "program": "Test program",
+        "program_code": program,
+        "curriculum_version": "saved",
+        "courses": [],
+    }
+    monkeypatch.setattr(
+        service.StudentRepository, "getStudentData", lambda student_id, session: data
+    )
+    student = SimpleNamespace(student_no=student_no, record_source=source)
+    db = SimpleNamespace(get=lambda model, student_id: student)
+
+    context = service.student_context(db, "1")
+
+    version = older_version if expected == "old" else expected
+    assert context.scope == {"program": program, "curriculum_version": version}
+    assert f"{version} curriculum" in context.description
+
+
 def test_student_without_a_record_gets_the_default_context(chat, db):
     assert service.student_context(db, str(chat.student.id)) is pipeline.NO_RECORD
 

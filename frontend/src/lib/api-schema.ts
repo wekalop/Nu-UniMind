@@ -292,6 +292,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Plan */
+        get: operations["get_plan_me_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/plan/what-if": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What If */
+        post: operations["what_if_me_plan_what_if_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/chat": {
         parameters: {
             query?: never;
@@ -838,6 +872,43 @@ export interface components {
             password: string;
         };
         /**
+         * PlanCourse
+         * @description `code` is empty for a block of credits the catalog lists no course for. An elective is an
+         *     example: any course of the same `elective` choice works.
+         */
+        PlanCourse: {
+            /**
+             * Code
+             * @example AIS 301
+             */
+            code: string | null;
+            /** Title */
+            title: string;
+            /** Credits */
+            credits: number;
+            /** Requirement */
+            requirement?: string | null;
+            /** Elective */
+            elective?: string | null;
+        };
+        /** PlanTerm */
+        PlanTerm: {
+            /**
+             * Term
+             * @example Spring 2027
+             */
+            term: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "current" | "planned";
+            /** Credits */
+            credits: number;
+            /** Courses */
+            courses: components["schemas"]["PlanCourse"][];
+        };
+        /**
          * Profile
          * @description Name and ID stay empty until the student adds them. `program`, `curriculum_version`
          *     and `record_source` stay empty until onboarding saves a record.
@@ -1069,6 +1140,35 @@ export interface components {
             courses: components["schemas"]["RecordCourse"][];
         };
         /**
+         * StudyPlan
+         * @description `graduation_term` is empty when some course cannot be placed (`unscheduled`), for example
+         *     because a prerequisite is missing from the plan.
+         */
+        StudyPlan: {
+            /** Terms */
+            terms: components["schemas"]["PlanTerm"][];
+            /**
+             * Graduation Term
+             * @example Spring 2028
+             */
+            graduation_term: string | null;
+            /**
+             * Unscheduled
+             * @default []
+             */
+            unscheduled: components["schemas"]["PlanCourse"][];
+            /**
+             * Max Credits
+             * @description Most credits planned in a Fall or Spring term.
+             */
+            max_credits: number;
+            /** Summer Max Credits */
+            summer_max_credits: number;
+            /** Assumptions */
+            assumptions: string[];
+            source: components["schemas"]["AuditSource"];
+        };
+        /**
          * Suggestion
          * @description `question` is set for kind `question`; `target` (an app path) for kind `action`.
          */
@@ -1109,6 +1209,43 @@ export interface components {
         VerifyCodeResponse: {
             /** Registration Token */
             registration_token: string;
+        };
+        /**
+         * WhatIfChange
+         * @description `code` is needed for postpone and drop; `term` (a summer, like "Summer 2027") for
+         *     add_summer.
+         */
+        WhatIfChange: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "postpone" | "drop" | "add_summer";
+            /**
+             * Code
+             * @example AIS 301
+             */
+            code?: string | null;
+            /**
+             * Term
+             * @example Summer 2027
+             */
+            term?: string | null;
+        };
+        /** WhatIfRequest */
+        WhatIfRequest: {
+            /** Changes */
+            changes: components["schemas"]["WhatIfChange"][];
+        };
+        /**
+         * WhatIfResult
+         * @description `graduation_change` compares the two graduation terms; empty when either is unknown.
+         */
+        WhatIfResult: {
+            baseline: components["schemas"]["StudyPlan"];
+            scenario: components["schemas"]["StudyPlan"];
+            /** Graduation Change */
+            graduation_change: ("earlier" | "same" | "later") | null;
         };
     };
     responses: never;
@@ -1778,6 +1915,95 @@ export interface operations {
             };
             /** @description Student record is not set up */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_plan_me_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyPlan"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Student record is not set up */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    what_if_me_plan_what_if_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatIfRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatIfResult"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Student record is not set up */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid change or a course not in the plan */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

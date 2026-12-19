@@ -854,6 +854,118 @@
         ]
       }
     },
+    "/me/plan": {
+      "get": {
+        "tags": [
+          "planner"
+        ],
+        "summary": "Get Plan",
+        "operationId": "get_plan_me_plan_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Student record is not set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/me/plan/what-if": {
+      "post": {
+        "tags": [
+          "planner"
+        ],
+        "summary": "What If",
+        "operationId": "what_if_me_plan_what_if_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatIfRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatIfResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Student record is not set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid change or a course not in the plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/chat": {
       "post": {
         "tags": [
@@ -2517,6 +2629,100 @@
         "title": "NewStudent",
         "description": "A new student account. The email must be a university address."
       },
+      "PlanCourse": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "examples": [
+              "AIS 301"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          },
+          "requirement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requirement"
+          },
+          "elective": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elective"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title",
+          "credits"
+        ],
+        "title": "PlanCourse",
+        "description": "`code` is empty for a block of credits the catalog lists no course for. An elective is an\nexample: any course of the same `elective` choice works."
+      },
+      "PlanTerm": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "title": "Term",
+            "examples": [
+              "Spring 2027"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "current",
+              "planned"
+            ],
+            "title": "Status"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/PlanCourse"
+            },
+            "type": "array",
+            "title": "Courses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term",
+          "status",
+          "credits",
+          "courses"
+        ],
+        "title": "PlanTerm"
+      },
       "Profile": {
         "properties": {
           "email": {
@@ -3089,6 +3295,69 @@
         "title": "StudentRecordIn",
         "description": "The record from onboarding. `sample` marks a sample record instead of the student's own."
       },
+      "StudyPlan": {
+        "properties": {
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/PlanTerm"
+            },
+            "type": "array",
+            "title": "Terms"
+          },
+          "graduation_term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graduation Term",
+            "examples": [
+              "Spring 2028"
+            ]
+          },
+          "unscheduled": {
+            "items": {
+              "$ref": "#/components/schemas/PlanCourse"
+            },
+            "type": "array",
+            "title": "Unscheduled",
+            "default": []
+          },
+          "max_credits": {
+            "type": "integer",
+            "title": "Max Credits",
+            "description": "Most credits planned in a Fall or Spring term."
+          },
+          "summer_max_credits": {
+            "type": "integer",
+            "title": "Summer Max Credits"
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assumptions"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AuditSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terms",
+          "graduation_term",
+          "max_credits",
+          "summer_max_credits",
+          "assumptions",
+          "source"
+        ],
+        "title": "StudyPlan",
+        "description": "`graduation_term` is empty when some course cannot be placed (`unscheduled`), for example\nbecause a prerequisite is missing from the plan."
+      },
       "Suggestion": {
         "properties": {
           "kind": {
@@ -3208,6 +3477,107 @@
           "registration_token"
         ],
         "title": "VerifyCodeResponse"
+      },
+      "WhatIfChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "postpone",
+              "drop",
+              "add_summer"
+            ],
+            "title": "Kind"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "examples": [
+              "AIS 301"
+            ]
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(Fall|Spring|Summer) \\d{4}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term",
+            "examples": [
+              "Summer 2027"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "WhatIfChange",
+        "description": "`code` is needed for postpone and drop; `term` (a summer, like \"Summer 2027\") for\nadd_summer."
+      },
+      "WhatIfRequest": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfChange"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Changes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "title": "WhatIfRequest"
+      },
+      "WhatIfResult": {
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/StudyPlan"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/StudyPlan"
+          },
+          "graduation_change": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "earlier",
+                  "same",
+                  "later"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graduation Change"
+          }
+        },
+        "type": "object",
+        "required": [
+          "baseline",
+          "scenario",
+          "graduation_change"
+        ],
+        "title": "WhatIfResult",
+        "description": "`graduation_change` compares the two graduation terms; empty when either is unknown."
       }
     },
     "securitySchemes": {

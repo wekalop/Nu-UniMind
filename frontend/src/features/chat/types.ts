@@ -9,6 +9,8 @@ export type StructuredAnswer = NonNullable<
 export type Suggestion =
   ChatResponse["suggestions"][number];
 
+export const SUPPORTED_ACTION_TARGETS = new Set(["/profile", "/onboarding", "/academics"]);
+
 export type ChatMessage = {
   id: string;
   role: MessageRole;

@@ -5,6 +5,7 @@ Plain Python, no FastAPI imports, callable from tests and other modules.
 
 import json
 import logging
+import re
 from collections.abc import Iterator
 
 from sqlalchemy import select
@@ -21,6 +22,7 @@ from app.assistant.chat.schemas import (
 )
 from app.assistant.rag import pipeline
 from app.assistant.rag.schemas import StudentContext, Turn
+from app.audit.service import get_audit
 from app.conversations.service import title_from_question
 from app.core.errors import AppError, NotFoundError
 from app.core.logging import request_id_var
@@ -34,6 +36,11 @@ logger = logging.getLogger(__name__)
 HISTORY_MESSAGES = 6
 OLDER_BYLAWS = {"bsc-ai": "2019", "bsc-bi": "2018", "bsc-cs": "2017"}
 FIRST_NEW_COHORT = 25
+GRADUATION_CREDIT_QUESTION = re.compile(
+    r"(?=.*(?:\bcredits?\b|ساع(?:ة|ات)))"
+    r"(?=.*(?:\b(?:to graduate|for graduation|graduation credits?)\b|تخرج))",
+    re.IGNORECASE,
+)
 
 # Sample answers shown in the API docs (docs/openapi.json). Real answers come from the pipeline.
 EXAMPLE_ANSWERS: dict[Mode, ChatResponse] = {
@@ -73,7 +80,7 @@ EXAMPLE_ANSWERS: dict[Mode, ChatResponse] = {
                 label="Do I need it to graduate?",
                 question="Is Machine Learning required to graduate?",
             ),
-            Suggestion(kind="action", label="Open graduation audit", target="/academics/audit"),
+            Suggestion(kind="action", label="Open graduation audit", target="/academics"),
         ],
     ),
     "docs": ChatResponse(
@@ -175,6 +182,57 @@ def _context(db: Session, student_id: str, request: ChatRequest) -> StudentConte
     return student_context(db, student_id) if request.mode == "academic" else pipeline.NO_RECORD
 
 
+def _graduation_credit_answer(
+    db: Session, student_id: str, request: ChatRequest
+) -> ChatResponse | None:
+    # Leave course-specific and hypothetical questions to the usual pipeline.
+    question = " ".join(request.question.split())
+    if request.mode != "academic" or not GRADUATION_CREDIT_QUESTION.search(question):
+        return None
+    if not re.search(
+        r"\b(?:how many|how much|remaining|credits? left)\b|كام|كم|فاضل|باقي", question, re.I
+    ) or re.search(
+        r"\b(?:if|drop|withdraw|courses?|electives?|projects?|capstone|internships?)\b"
+        r"|لو|مشروع|تدريب|مادة",
+        question,
+        re.I,
+    ):
+        return None
+
+    try:
+        audit = get_audit(db, student_id)
+    except NotFoundError:
+        return None
+
+    credits = audit.credits
+    remaining = max(credits.required_credits - credits.earned_credits, 0)
+    if re.search(r"[\u0600-\u06ff]", question):
+        answer = (
+            f"لائحة {audit.program} ({audit.curriculum_version}) بتتطلب "
+            f"{credits.required_credits} ساعة معتمدة. حسب السجل المحفوظ، خلصت "
+            f"{credits.earned_credits} ساعة محسوبة للتخرج، وفاضلك {remaining} ساعة."
+        )
+        if credits.in_progress_credits:
+            answer += f" عندك {credits.in_progress_credits} ساعة قيد الدراسة لسه ما اتحسبتش."
+        if audit.record_source == "sample":
+            answer += " الحساب ده مبني على سجل تجريبي."
+    else:
+        answer = (
+            f"Your {audit.program} curriculum ({audit.curriculum_version}) requires "
+            f"{credits.required_credits} credit hours. Based on the saved record, "
+            f"you've earned {credits.earned_credits} toward graduation, with {remaining} remaining."
+        )
+        if credits.in_progress_credits:
+            answer += f" You also have {credits.in_progress_credits} credit hours in progress."
+        if audit.record_source == "sample":
+            answer += " These figures are based on a sample record."
+    return ChatResponse(
+        answer=answer,
+        sources=[],
+        suggestions=[Suggestion(kind="action", label="Open graduation audit", target="/academics")],
+    )
+
+
 # The last messages of the conversation being continued, oldest first. The repository reads
 # only the student's own conversation, and `check_conversation` has already checked it.
 def _history(db: Session, student_id: str, request: ChatRequest) -> list[Turn]:
@@ -191,6 +249,8 @@ def _history(db: Session, student_id: str, request: ChatRequest) -> list[Turn]:
 
 # Answer one question through the RAG pipeline for the chosen assistant, then save it.
 def answer(db: Session, student_id: str, request: ChatRequest) -> ChatResponse:
+    if (response := _graduation_credit_answer(db, student_id, request)) is not None:
+        return _save(db, student_id, request, response)
     context = _context(db, student_id, request)
     history = _history(db, student_id, request)
     response = pipeline.answer(request.question, request.mode, context, history=history)
@@ -205,6 +265,10 @@ def stream(db: Session, student_id: str, request: ChatRequest) -> Iterator[str]:
         return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
     try:
+        if (response := _graduation_credit_answer(db, student_id, request)) is not None:
+            yield event("delta", {"text": response.answer})
+            yield event("done", _save(db, student_id, request, response).model_dump())
+            return
         context = _context(db, student_id, request)
         history = _history(db, student_id, request)
         for item in pipeline.stream(request.question, request.mode, context, history=history):

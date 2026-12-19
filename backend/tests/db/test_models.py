@@ -20,6 +20,7 @@ def test_all_tables_exist() -> None:
         "students",
         "student_credentials",
         "enrollments",
+        "transcript_terms",
         "conversations",
         "messages",
         "verification_codes",

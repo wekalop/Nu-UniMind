@@ -2493,6 +2493,18 @@
               }
             ],
             "title": "Document Id"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^https://"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
           }
         },
         "type": "object",

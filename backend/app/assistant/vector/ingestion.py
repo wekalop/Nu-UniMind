@@ -1,6 +1,7 @@
 import logging
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import NAMESPACE_URL, uuid5
 
 from bidi.algorithm import get_display
@@ -12,6 +13,37 @@ from app.assistant.vector.schemas import DocumentChunk, DocumentMetadata
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 120
 logger = logging.getLogger(__name__)
+MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)")
+
+
+def read_procedure(path: Path) -> DocumentChunk:
+    """Index a short procedure guide as a single passage with its portal link."""
+    markdown = path.read_text(encoding="utf-8-sig").strip()
+    heading = re.match(r"^#\s+([^\n]+)", markdown)
+    link = MARKDOWN_LINK.search(markdown)
+    if not heading or not link:
+        raise ValueError(f"{path.name} must have a title and a portal link")
+
+    source_url = link[2]
+    url = urlsplit(source_url)
+    if url.scheme != "https" or not url.hostname or url.username or url.password:
+        raise ValueError(f"{path.name} requires a valid HTTPS portal link")
+
+    title = heading[1].strip()
+    document_id = f"nu-procedure-{path.stem}"
+    body = MARKDOWN_LINK.sub(r"\1", markdown[heading.end() :]).strip()
+    return DocumentChunk(
+        document_id=document_id,
+        title=title,
+        kind="procedure",
+        version="1",
+        source_file=path.name,
+        source_url=source_url,
+        chunk_id=str(uuid5(NAMESPACE_URL, f"{document_id}:1")),
+        page=1,
+        section_title=title,
+        text=f"{title}\n\n{body}",
+    )
 
 
 def extract_pages(path: Path, header_patterns: list[str] | None = None) -> list[tuple[int, str]]:

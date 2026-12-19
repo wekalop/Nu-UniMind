@@ -15,17 +15,21 @@ type Props = {
   grades: string[];
   onBack: () => void;
   onDone: () => void;
+  onUseSample: () => Promise<void>;
 };
 
 type Lecture = TranscriptPreview["courses"][number];
 
-export default function TranscriptReview({ program, version, courses, grades, onBack, onDone }: Props) {
+export default function TranscriptReview({
+  program, version, courses, grades, onBack, onDone, onUseSample,
+}: Props) {
   const [report, setReport] = useState<TranscriptPreview | null>(null);
   const [catalog, setCatalog] = useState(courses);
   const [curriculum, setCurriculum] = useState(version);
   const [selected, setSelected] = useState<string[]>([]);
   const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
+  const [savingSample, setSavingSample] = useState(false);
   const [error, setError] = useState("");
 
   async function upload(file: File) {
@@ -52,6 +56,21 @@ export default function TranscriptReview({ program, version, courses, grades, on
 
   const missing = selected.filter(code => !code).length;
   const duplicate = new Set(selected.filter(Boolean)).size < selected.length - missing;
+  const humanities = catalog.filter(course => /^HUMA\b/i.test(course.code));
+  const otherCourses = catalog.filter(course => !/^HUMA\b/i.test(course.code));
+
+  async function useSample() {
+    setSavingSample(true);
+    setError("");
+    try {
+      await onUseSample();
+      onDone();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not load the sample record.");
+    } finally {
+      setSavingSample(false);
+    }
+  }
 
   async function save() {
     if (!report || busy || missing || duplicate || !selected.length) return;
@@ -78,7 +97,7 @@ export default function TranscriptReview({ program, version, courses, grades, on
   }
 
   return (
-    <section className={form.form} aria-busy={busy}>
+    <section className={form.form} aria-busy={busy || savingSample}>
       <p className={register.stepLabel}>Academic record · {curriculum} curriculum</p>
       <header className={form.heading}>
         <h2>{report ? `Review ${report.term}` : saved ? `${saved} saved` : "Upload a transcript"}</h2>
@@ -90,9 +109,16 @@ export default function TranscriptReview({ program, version, courses, grades, on
             {saved ? "Add another term or continue to chat." : "Choose one term’s Grades Report from the university portal. You’ll review the course grades before saving."}
           </p>
           <label className={styles.upload}>
-            {busy ? "Reading report…" : saved ? "Upload another term" : "Choose a PDF"}
-            <span>One term per file · Up to 5 MB</span>
-            <input type="file" accept=".pdf,application/pdf" disabled={busy}
+            <svg className={styles.uploadIcon} viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+              aria-hidden="true">
+              <path d="M12 16V3m-5 5 5-5 5 5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+            </svg>
+            <strong className={styles.uploadAction}>
+              {busy ? "Reading report…" : saved ? "Upload another term" : "Choose a PDF"}
+            </strong>
+            <span>PDF only · One term per file · Up to 5 MB</span>
+            <input type="file" accept=".pdf,application/pdf" disabled={busy || savingSample}
               onChange={event => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
@@ -103,9 +129,16 @@ export default function TranscriptReview({ program, version, courses, grades, on
           {saved ? (
             <button type="button" onClick={onDone} disabled={busy}>Continue to chat</button>
           ) : (
-            <button type="button" className={register.textButton} onClick={onBack} disabled={busy}>
-              Back to manual entry
-            </button>
+            <div className={register.secondaryActions}>
+              <button type="button" className={register.textButton} onClick={onBack}
+                disabled={busy || savingSample}>
+                Back to curriculum
+              </button>
+              <button type="button" className={register.textButton} onClick={useSample}
+                disabled={busy || savingSample}>
+                {savingSample ? "Loading sample…" : "Use a sample record"}
+              </button>
+            </div>
           )}
         </>
       ) : (
@@ -139,7 +172,18 @@ export default function TranscriptReview({ program, version, courses, grades, on
                       aria-invalid={!selected[i] || selected.indexOf(selected[i]) !== i}
                       onChange={e => setSelected(selected.map((code, j) => i === j ? e.target.value : code))}>
                       <option value="">Choose a match</option>
-                      {catalog.map(c => <option key={c.code} value={c.code}>{c.code} · {c.title}</option>)}
+                      {humanities.length > 0 && (
+                        <optgroup label="Humanities & Arts electives">
+                          {humanities.map(c => (
+                            <option key={c.code} value={c.code}>{c.code} · {c.title}</option>
+                          ))}
+                        </optgroup>
+                      )}
+                      <optgroup label="Other courses">
+                        {otherCourses.map(c => (
+                          <option key={c.code} value={c.code}>{c.code} · {c.title}</option>
+                        ))}
+                      </optgroup>
                     </select>
                   </label>
                   <label>Grade
@@ -176,7 +220,8 @@ export default function TranscriptReview({ program, version, courses, grades, on
         </>
       )}
       {(!saved || report) && (
-        <button type="button" className={register.textButton} onClick={onDone} disabled={busy}>
+        <button type="button" className={register.textButton} onClick={onDone}
+          disabled={busy || savingSample}>
           Skip for now
         </button>
       )}

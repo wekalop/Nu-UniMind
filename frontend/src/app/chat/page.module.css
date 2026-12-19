@@ -149,16 +149,6 @@
   font-size: 14px;
 }
 
-.historyNotice {
-  margin: 0 0 12px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--sky-tint);
-  color: var(--status-progress-fg);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
 .error {
   margin: 0 0 12px;
   padding: 12px 16px;
@@ -234,7 +224,6 @@
     cursor: pointer;
   }
 
-  .historyNotice,
   .error {
     margin-bottom: 8px;
     padding: 8px 10px;

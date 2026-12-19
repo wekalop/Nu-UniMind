@@ -263,13 +263,24 @@ def print_totals(session: Session) -> None:
     print(f"  {'course_prerequisites':<22} {total}")
 
 
+def itcs_catalogs():
+    from scripts.extract_catalog import extract_catalog
+
+    # Dates recorded with the source PDFs in docs/database.md.
+    for program, older, newer in (("ai", 2019, 2022), ("bi", 2018, 2020), ("cs", 2017, 2021)):
+        yield extract_catalog(program, effective_from=date(older, 9, 1))
+        yield extract_catalog(program, effective_from=date(newer, 9, 1), specification=True)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Load one curriculum's catalog into PostgreSQL")
-    parser.add_argument(
+    parser = argparse.ArgumentParser(description="Load curriculum catalogs into PostgreSQL")
+    sources = parser.add_mutually_exclusive_group()
+    sources.add_argument(
         "--file",
         type=Path,
         help="seed file to load (default: extract the AI 2019 bylaw)",
     )
+    sources.add_argument("--itcs", action="store_true", help="Load all six ITCS curricula")
     parser.add_argument(
         "--dry-run",
         action="store_true",
@@ -282,24 +293,26 @@ def main() -> None:
     logging.disable(logging.INFO)
 
     if args.file:
-        catalog = json.loads(args.file.read_text(encoding="utf-8"))
-        source_name = args.file.name
+        catalogs = [json.loads(args.file.read_text(encoding="utf-8"))]
+    elif args.itcs:
+        catalogs = list(itcs_catalogs())
     else:
         from scripts.extract_catalog import extract_catalog
 
-        catalog = extract_catalog("ai")
-        source_name = Path(catalog["source"]).name
-    validate(catalog)
-    print(f"{source_name}: {len(catalog['courses'])} courses, catalog is valid")
+        catalogs = [extract_catalog("ai")]
+    for catalog in catalogs:
+        validate(catalog)
+        source_name = args.file.name if args.file else Path(catalog["source"]).name
+        print(f"{source_name}: {len(catalog['courses'])} courses, catalog is valid")
 
     if args.dry_run:
         return
 
-    if not catalog["curriculum"].get("effective_from"):
+    if any(not catalog["curriculum"].get("effective_from") for catalog in catalogs):
         parser.error("The curriculum needs a confirmed effective_from date before seeding.")
 
     with get_sessionmaker()() as session:
-        created = seed(session, catalog)
+        created = sum(seed(session, catalog) for catalog in catalogs)
         session.commit()
         print(f"rows created: {created}")
         print_totals(session)

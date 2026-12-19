@@ -7,8 +7,37 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.catalog.schemas import Course, Faculty, Program
-from app.core.errors import NotFoundError
+from app.core.errors import AppError, NotFoundError, UnauthorizedError
 from app.db import models
+
+OLDER_CURRICULA = {
+    "BSc Artificial Intelligence": "2019",
+    "BSc Biomedical Informatics": "2018",
+    "BSc Computer Science": "2017",
+}
+
+
+def cohort_curriculum(program_name: str, student_no: str | None) -> str | None:
+    prefix = (student_no or "")[:2]
+    if program_name not in OLDER_CURRICULA or len(prefix) != 2 or not prefix.isdecimal():
+        return None
+    return OLDER_CURRICULA[program_name] if int(prefix) <= 24 else "22-23"
+
+
+def onboarding_curriculum(db: Session, student_id: int, program_id: int) -> models.Curriculum:
+    student = db.get(models.Student, student_id)
+    if student is None or student.credentials is None:
+        raise UnauthorizedError("Missing or invalid token")
+    program = db.get(models.Program, program_id)
+    if program is None:
+        raise NotFoundError("Program not found")
+    version = cohort_curriculum(program.name, student.student_no)
+    if version is None:
+        raise AppError(
+            "A supported major and a NU student ID are required to determine your curriculum.",
+            status_code=422,
+        )
+    return get_curriculum(db, program.id, version)
 
 
 # Every faculty, sorted by name.

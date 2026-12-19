@@ -152,6 +152,7 @@ def _cite(text: str, passages: list[SearchResult]) -> tuple[ChatResponse, list[S
             version=passages[old - 1].version,
             excerpt=_excerpt(passages[old - 1].text),
             document_id=passages[old - 1].document_id,
+            source_url=passages[old - 1].source_url,
         )
         for old in order
     ]

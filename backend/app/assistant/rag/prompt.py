@@ -59,7 +59,18 @@ WORDING = {
 
 # The fixed rules for one assistant.
 def system_prompt(mode: str) -> str:
-    return SYSTEM_PROMPT.format(**WORDING[mode])
+    prompt = SYSTEM_PROMPT.format(**WORDING[mode])
+    if mode == "docs":
+        prompt += (
+            "\n\nProcedures\n"
+            "- For how-to questions, give the relevant steps in order and use the form or "
+            "portal labels from the cited guide.\n"
+            "- Include fees, turnaround, or follow-up only when the same guide confirms them. "
+            "Flag missing or ambiguous details when asked.\n"
+            "- Cite the relevant guide when directing a student to a form or portal. The "
+            "source card provides its official link. Do not write or construct URLs."
+        )
+    return prompt
 
 
 # The recent messages as "Student: ..." and "Assistant: ..." lines, each cut to a short length.

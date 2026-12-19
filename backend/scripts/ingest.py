@@ -1,7 +1,7 @@
 import argparse
 from pathlib import Path
 
-from app.assistant.vector.ingestion import chunk_pages, extract_pages
+from app.assistant.vector.ingestion import chunk_pages, extract_pages, read_procedure
 from app.assistant.vector.schemas import DocumentMetadata
 from app.assistant.vector.service import VectorStore
 
@@ -79,18 +79,37 @@ DOCUMENTS = {
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ingest NU program documents into the Vector DB")
+    parser = argparse.ArgumentParser(
+        description="Ingest NU documents and procedures into the Vector DB"
+    )
     parser.add_argument("sources", nargs="*", metavar="SOURCE")
-    parser.add_argument("--all", action="store_true", help="Ingest all registered sources")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--all", action="store_true", help="Ingest all program documents and procedures"
+    )
+    group.add_argument("--procedures", action="store_true", help="Ingest Markdown procedure guides")
     parser.add_argument("--dry-run", action="store_true", help="Check extraction without uploading")
     parser.epilog = "Available sources: " + ", ".join(DOCUMENTS)
     args = parser.parse_args()
-    if args.all and args.sources:
-        parser.error("Choose --all or name individual sources")
-    keys = list(DOCUMENTS) if args.all else list(dict.fromkeys(args.sources or ["ai-bylaws-2019"]))
+    if (args.all or args.procedures) and args.sources:
+        parser.error("Choose --all, --procedures, or name individual program documents")
+    keys = (
+        []
+        if args.procedures
+        else (
+            list(DOCUMENTS) if args.all else list(dict.fromkeys(args.sources or ["ai-bylaws-2019"]))
+        )
+    )
     unknown = set(keys) - DOCUMENTS.keys()
     if unknown:
         parser.error("Unknown sources: " + ", ".join(sorted(unknown)))
+
+    guides = []
+    if args.all or args.procedures:
+        paths = sorted((SOURCES / "procedures").glob("*.md"))
+        if not paths:
+            parser.error("No Markdown guides found in data/sources/procedures")
+        guides = [read_procedure(path) for path in paths]
 
     store = None
     try:
@@ -106,6 +125,15 @@ def main() -> None:
                     store = VectorStore.from_settings()
                 print(
                     f"Stored {store.ingest(chunks)} chunks from {path.name} in {store.collection}"
+                )
+        for guide in guides:
+            print(f"Parsed {guide.source_file}: 1 procedure passage.")
+            if not args.dry_run:
+                if store is None:
+                    store = VectorStore.from_settings()
+                print(
+                    f"Stored {store.ingest([guide])} passage from {guide.source_file} "
+                    f"in {store.collection}"
                 )
     finally:
         if store is not None:

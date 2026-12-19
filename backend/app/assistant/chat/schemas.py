@@ -26,6 +26,7 @@ class Source(BaseModel):
     version: str
     excerpt: str | None = None
     document_id: str | None = None
+    source_url: str | None = Field(default=None, pattern=r"^https://")
 
 
 # One condition behind an Academic answer, with the numbers of the sources it rests on.

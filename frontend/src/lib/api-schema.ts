@@ -1012,6 +1012,8 @@ export interface components {
             excerpt?: string | null;
             /** Document Id */
             document_id?: string | null;
+            /** Source Url */
+            source_url?: string | null;
         };
         /**
          * StructuredAnswer

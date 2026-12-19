@@ -37,7 +37,9 @@ HISTORY_MESSAGES = 6
 OLDER_BYLAWS = {"bsc-ai": "2019", "bsc-bi": "2018", "bsc-cs": "2017"}
 FIRST_NEW_COHORT = 25
 GRADUATION_CREDIT_QUESTION = re.compile(
-    r"(?=.*(?:\bcredits?\b|ساع(?:ة|ات)))(?=.*(?:\bgraduat\w*\b|تخرج))", re.IGNORECASE
+    r"(?=.*(?:\bcredits?\b|ساع(?:ة|ات)))"
+    r"(?=.*(?:\b(?:to graduate|for graduation|graduation credits?)\b|تخرج))",
+    re.IGNORECASE,
 )
 
 # Sample answers shown in the API docs (docs/openapi.json). Real answers come from the pipeline.
@@ -78,7 +80,7 @@ EXAMPLE_ANSWERS: dict[Mode, ChatResponse] = {
                 label="Do I need it to graduate?",
                 question="Is Machine Learning required to graduate?",
             ),
-            Suggestion(kind="action", label="Open graduation audit", target="/academics/audit"),
+            Suggestion(kind="action", label="Open graduation audit", target="/academics"),
         ],
     ),
     "docs": ChatResponse(
@@ -189,7 +191,12 @@ def _graduation_credit_answer(
         return None
     if not re.search(
         r"\b(?:how many|how much|remaining|credits? left)\b|كام|كم|فاضل|باقي", question, re.I
-    ) or re.search(r"\b(?:if|drop|withdraw|course|electives?)\b|لو", question, re.I):
+    ) or re.search(
+        r"\b(?:if|drop|withdraw|courses?|electives?|projects?|capstone|internships?)\b"
+        r"|لو|مشروع|تدريب|مادة",
+        question,
+        re.I,
+    ):
         return None
 
     try:
@@ -222,9 +229,7 @@ def _graduation_credit_answer(
     return ChatResponse(
         answer=answer,
         sources=[],
-        suggestions=[
-            Suggestion(kind="action", label="Open graduation audit", target="/academics/audit")
-        ],
+        suggestions=[Suggestion(kind="action", label="Open graduation audit", target="/academics")],
     )
 
 

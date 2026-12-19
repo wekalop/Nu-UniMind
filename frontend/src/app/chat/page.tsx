@@ -17,7 +17,7 @@ import SourcesPanel from "@/features/chat/SourcesPanel";
 import MobileNavigation from "@/features/chat/MobileNavigation";
 import StudentRecordIndicator from "@/features/chat/StudentRecordIndicator";
 
-import type { ChatMessage } from "@/features/chat/types";
+import { SUPPORTED_ACTION_TARGETS, type ChatMessage } from "@/features/chat/types";
 import { streamChat, type ChatMode } from "@/lib/chat";
 import { ApiError } from "@/lib/api";
 import {
@@ -261,7 +261,7 @@ export default function ChatPage() {
       return;
     }
 
-    if (target === "/profile" || target === "/onboarding") {
+    if (SUPPORTED_ACTION_TARGETS.has(target)) {
       router.push(target);
     }
   }

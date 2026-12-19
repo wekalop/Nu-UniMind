@@ -1321,7 +1321,7 @@
                         {
                           "kind": "action",
                           "label": "Open graduation audit",
-                          "target": "/academics/audit"
+                          "target": "/academics"
                         }
                       ]
                     }

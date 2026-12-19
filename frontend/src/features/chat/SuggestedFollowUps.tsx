@@ -1,12 +1,7 @@
 "use client";
 
-import type { Suggestion } from "./types";
+import { SUPPORTED_ACTION_TARGETS, type Suggestion } from "./types";
 import styles from "./SuggestedFollowUps.module.css";
-
-const SUPPORTED_ACTION_TARGETS = new Set([
-  "/profile",
-  "/onboarding",
-]);
 
 type SuggestedFollowUpsProps = {
   suggestions: Suggestion[];

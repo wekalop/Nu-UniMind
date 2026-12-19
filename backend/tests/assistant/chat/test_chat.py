@@ -334,7 +334,21 @@ def test_graduation_credits_use_the_saved_record(chat, catalog, monkeypatch, db,
     assert "requires 136 credit hours" in result["answer"]
     assert "earned 3 toward graduation, with 133 remaining" in result["answer"]
     assert "3 credit hours in progress" in result["answer"]
+    assert result["suggestions"][0]["target"] == "/academics"
     assert saved(db, chat.student)[0][2][-1] == ("assistant", result["answer"])
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["How many credits is the graduation project?", "مشروع التخرج كام ساعة؟"],
+)
+def test_graduation_project_question_does_not_use_degree_totals(question, monkeypatch):
+    def unexpected_audit(*args):
+        pytest.fail("Project credit questions belong to the usual pipeline")
+
+    monkeypatch.setattr(service, "get_audit", unexpected_audit)
+    request = service.ChatRequest(mode="academic", question=question)
+    assert service._graduation_credit_answer(None, "1", request) is None
 
 
 # Academic mode passes the student's record; Docs mode never reads it.

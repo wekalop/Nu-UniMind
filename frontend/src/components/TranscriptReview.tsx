@@ -175,6 +175,11 @@ export default function TranscriptReview({ program, version, courses, grades, on
           </button>
         </>
       )}
+      {(!saved || report) && (
+        <button type="button" className={register.textButton} onClick={onDone} disabled={busy}>
+          Skip for now
+        </button>
+      )}
     </section>
   );
 }

@@ -26,6 +26,7 @@
   color: var(--navy);
   font-size: 10px;
   font-weight: 500;
+  text-decoration: none;
   cursor: pointer;
 }
 

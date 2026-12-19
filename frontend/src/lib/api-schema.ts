@@ -275,6 +275,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/transcripts/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Transcript
+         * @description Preview a report using the selected program and version or the saved curriculum.
+         */
+        post: operations["preview_transcript_me_transcripts_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/transcripts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Confirm Transcript
+         * @description Save reviewed course results for one term, leaving other attempts intact.
+         */
+        put: operations["confirm_transcript_me_transcripts_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/audit": {
         parameters: {
             query?: never;
@@ -687,6 +727,13 @@ export interface components {
              */
             prerequisites: string[];
         };
+        /** CourseSuggestion */
+        CourseSuggestion: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+        };
         /**
          * CreditsAudit
          * @description Counted credits against the program total: an extra elective adds nothing.
@@ -809,6 +856,19 @@ export interface components {
             env: string;
             /** Version */
             version: string;
+        };
+        /** Lecture */
+        Lecture: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+            /** Confirmed Code */
+            confirmed_code?: string | null;
+            /** Credits */
+            credits: number;
+            /** Grade */
+            grade?: ("A+" | "A" | "A-" | "B+" | "B" | "B-" | "C+" | "C" | "C-" | "D+" | "D" | "F" | "P") | ("W" | "I" | "IP") | null;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -997,7 +1057,7 @@ export interface components {
              * Grade
              * @example B+
              */
-            grade?: ("A" | "A-" | "B+" | "B" | "B-" | "C+" | "C" | "C-" | "D+" | "D" | "F" | "P") | null;
+            grade?: ("A+" | "A" | "A-" | "B+" | "B" | "B-" | "C+" | "C" | "C-" | "D+" | "D" | "F" | "P") | null;
         };
         /** RequestCodeRequest */
         RequestCodeRequest: {
@@ -1072,6 +1132,8 @@ export interface components {
             excerpt?: string | null;
             /** Document Id */
             document_id?: string | null;
+            /** Source Url */
+            source_url?: string | null;
         };
         /**
          * StructuredAnswer
@@ -1184,6 +1246,46 @@ export interface components {
             question?: string | null;
             /** Target */
             target?: string | null;
+        };
+        /** Transcript */
+        Transcript: {
+            /** Term */
+            term: string;
+            /** Attempted Credits */
+            attempted_credits: number;
+            /** Earned Credits */
+            earned_credits: number;
+            /** Term Gpa */
+            term_gpa: number;
+            /** Overall Gpa */
+            overall_gpa: number;
+            /** Courses */
+            courses: components["schemas"]["Lecture"][];
+        };
+        /** TranscriptPreview */
+        TranscriptPreview: {
+            /** Term */
+            term: string;
+            /** Attempted Credits */
+            attempted_credits: number;
+            /** Earned Credits */
+            earned_credits: number;
+            /** Term Gpa */
+            term_gpa: number;
+            /** Overall Gpa */
+            overall_gpa: number;
+            /** Courses */
+            courses: components["schemas"]["Lecture"][];
+            /** Curriculum Id */
+            curriculum_id: number;
+            /** Curriculum Version */
+            curriculum_version: string;
+            /** Unmatched Codes */
+            unmatched_codes: string[];
+            /** Suggestions */
+            suggestions: {
+                [key: string]: components["schemas"]["CourseSuggestion"][];
+            };
         };
         /** ValidationError */
         ValidationError: {
@@ -1875,7 +1977,115 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Conflict with a confirmed transcript */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Invalid body, a course outside the curriculum or listed twice */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    preview_transcript_me_transcripts_preview_post: {
+        parameters: {
+            query?: {
+                curriculum_id?: number | null;
+                program_id?: number | null;
+                version?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptPreview"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Grades report exceeds 5 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirm_transcript_me_transcripts_put: {
+        parameters: {
+            query?: {
+                curriculum_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Transcript"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transcript"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request body */
             422: {
                 headers: {
                     [name: string]: unknown;

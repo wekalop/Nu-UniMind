@@ -15,28 +15,38 @@ export default function SourceCard({
   number,
 }: SourceCardProps) {
   const [firstLine, ...rest] = source.excerpt?.trim().split("\n") ?? [];
-  const heading = firstLine?.replace(/…$/, "") || source.title;
-  const excerpt = rest.join("\n").trim();
+  const url = source.source_url;
+  const heading = url ? source.title : firstLine?.replace(/…$/, "") || source.title;
+  const excerpt = url ? source.excerpt : rest.join("\n").trim();
 
   return (
-    <details id={id} className={styles.card}>
-      <summary className={styles.summary}>
-        <span className={styles.number}>{number}</span>
+    <div>
+      <details id={id} className={styles.card}>
+        <summary className={styles.summary}>
+          <span className={styles.number}>{number}</span>
 
-        <span className={styles.details}>
-          <span className={styles.title}>{heading}</span>
+          <span className={styles.details}>
+            <span className={styles.title}>{heading}</span>
 
-          <span className={styles.metadata}>
-            Page {source.page} · Version {source.version} · {source.title}
+            {!url && (
+              <span className={styles.metadata}>
+                Page {source.page} · Version {source.version} · {source.title}
+              </span>
+            )}
           </span>
-        </span>
 
-        {excerpt && (
-          <span className={styles.chevron} aria-hidden="true" />
-        )}
-      </summary>
+          {excerpt && (
+            <span className={styles.chevron} aria-hidden="true" />
+          )}
+        </summary>
 
-      {excerpt && <p className={styles.excerpt}>{excerpt}</p>}
-    </details>
+        {excerpt && <p className={styles.excerpt}>{excerpt}</p>}
+      </details>
+      {url && (
+        <a className={styles.officialLink} href={url} target="_blank" rel="noreferrer">
+          Open official link · {source.title}
+        </a>
+      )}
+    </div>
   );
 }

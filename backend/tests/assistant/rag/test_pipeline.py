@@ -99,6 +99,19 @@ def test_docs_searches_procedures(fake):
     assert store.calls[0][0] == "procedure"
 
 
+def test_docs_answer_returns_official_link_from_cited_guide(fake):
+    url = "https://forms.example.edu/petition"
+    result = passage(1, "Open the petition form and attach a PDF.").model_copy(
+        update={"kind": "procedure", "source_url": url}
+    )
+    fake([result], reply="Open the petition form and attach a PDF [1].")
+
+    response = pipeline.answer("How do I submit a petition?", "docs")
+
+    assert response.answer == "Open the petition form and attach a PDF [1]."
+    assert response.sources[0].source_url == url
+
+
 def test_answer_keeps_only_cited_sources_renumbered(fake):
     fake(PASSAGES, reply="You are on probation below 2.0 [2].")
 

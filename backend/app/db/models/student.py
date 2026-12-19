@@ -66,6 +66,22 @@ class Enrollment(Base):
     term: Mapped[str] = mapped_column(String(30))
     grade: Mapped[str | None] = mapped_column(String(10))
     status: Mapped[str] = mapped_column(String(20))
+    reported_credits: Mapped[float | None]
 
     student: Mapped[Student] = relationship(back_populates="enrollments")
     course: Mapped[Course] = relationship()
+
+
+class TranscriptTerm(Base):
+    """University totals as printed, including the cumulative GPA at the end of this term."""
+
+    __tablename__ = "transcript_terms"
+
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), primary_key=True
+    )
+    term: Mapped[str] = mapped_column(String(30), primary_key=True)
+    attempted_credits: Mapped[float]
+    earned_credits: Mapped[float]
+    term_gpa: Mapped[float]
+    overall_gpa: Mapped[float]

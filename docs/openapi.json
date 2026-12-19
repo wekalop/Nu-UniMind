@@ -790,6 +790,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict with a confirmed transcript",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Invalid body, a course outside the curriculum or listed twice",
             "content": {
@@ -806,6 +816,199 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/me/transcripts/preview": {
+      "post": {
+        "tags": [
+          "records"
+        ],
+        "summary": "Preview Transcript",
+        "description": "Preview a report using the selected program and version or the saved curriculum.",
+        "operationId": "preview_transcript_me_transcripts_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "curriculum_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Curriculum Id"
+            }
+          },
+          {
+            "name": "program_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Program Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Grades report exceeds 5 MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/transcripts": {
+      "put": {
+        "tags": [
+          "records"
+        ],
+        "summary": "Confirm Transcript",
+        "description": "Save reviewed course results for one term, leaving other attempts intact.",
+        "operationId": "confirm_transcript_me_transcripts_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "curriculum_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Curriculum Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Transcript"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcript"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/me/audit": {
@@ -2181,6 +2384,24 @@
         "title": "Course",
         "description": "A course of one curriculum, with the requirement group it counts toward."
       },
+      "CourseSuggestion": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title"
+        ],
+        "title": "CourseSuggestion"
+      },
       "CreditsAudit": {
         "properties": {
           "status": {
@@ -2497,6 +2718,79 @@
           "version"
         ],
         "title": "HealthResponse"
+      },
+      "Lecture": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Title"
+          },
+          "confirmed_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Code"
+          },
+          "credits": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Credits"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A+",
+                  "A",
+                  "A-",
+                  "B+",
+                  "B",
+                  "B-",
+                  "C+",
+                  "C",
+                  "C-",
+                  "D+",
+                  "D",
+                  "F",
+                  "P"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "W",
+                  "I",
+                  "IP"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title",
+          "credits"
+        ],
+        "title": "Lecture"
       },
       "LoginRequest": {
         "properties": {
@@ -2924,6 +3218,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "A+",
                   "A",
                   "A-",
                   "B+",
@@ -3142,6 +3437,18 @@
               }
             ],
             "title": "Document Id"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^https://"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
           }
         },
         "type": "object",
@@ -3402,6 +3709,129 @@
         ],
         "title": "Suggestion",
         "description": "`question` is set for kind `question`; `target` (an app path) for kind `action`."
+      },
+      "Transcript": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "pattern": "^(Fall|Spring|Summer) [0-9]{4}$",
+            "title": "Term"
+          },
+          "attempted_credits": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Attempted Credits"
+          },
+          "earned_credits": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Earned Credits"
+          },
+          "term_gpa": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Term Gpa"
+          },
+          "overall_gpa": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Overall Gpa"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/Lecture"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Courses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term",
+          "attempted_credits",
+          "earned_credits",
+          "term_gpa",
+          "overall_gpa",
+          "courses"
+        ],
+        "title": "Transcript"
+      },
+      "TranscriptPreview": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "pattern": "^(Fall|Spring|Summer) [0-9]{4}$",
+            "title": "Term"
+          },
+          "attempted_credits": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Attempted Credits"
+          },
+          "earned_credits": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Earned Credits"
+          },
+          "term_gpa": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Term Gpa"
+          },
+          "overall_gpa": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Overall Gpa"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/Lecture"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Courses"
+          },
+          "curriculum_id": {
+            "type": "integer",
+            "title": "Curriculum Id"
+          },
+          "curriculum_version": {
+            "type": "string",
+            "title": "Curriculum Version"
+          },
+          "unmatched_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unmatched Codes"
+          },
+          "suggestions": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/CourseSuggestion"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term",
+          "attempted_credits",
+          "earned_credits",
+          "term_gpa",
+          "overall_gpa",
+          "courses",
+          "curriculum_id",
+          "curriculum_version",
+          "unmatched_codes",
+          "suggestions"
+        ],
+        "title": "TranscriptPreview"
       },
       "ValidationError": {
         "properties": {

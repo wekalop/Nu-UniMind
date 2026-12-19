@@ -26,6 +26,18 @@ python -m scripts.seed_samples
 
 Scripts reuse `app.core.config` and `app.db.session`; they never read environment variables directly.
 
+## Ingest university procedures
+
+From `backend/`, load the Markdown guides in `data/sources/procedures/` into the configured
+Vector DB. Each guide uses an H1 title and its official form or portal as the first web link.
+Run ingestion again when you edit a guide to update its passage.
+
+```bash
+python -m scripts.ingest --procedures --dry-run
+python -m scripts.ingest --procedures
+python -m scripts.retrieval "How do I request an enrollment letter?" --kind procedure
+```
+
 ## Extract the bylaw catalogs
 
 From `backend/`, generate AI 2019, Biomedical Informatics 2018, and Computer Science 2017.

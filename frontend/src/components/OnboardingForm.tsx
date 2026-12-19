@@ -17,14 +17,15 @@ import { getAccessToken, SESSION_CHANGE_EVENT } from "@/lib/session";
 import formStyles from "./LoginForm.module.css";
 import registerStyles from "./RegisterForm.module.css";
 import styles from "./OnboardingForm.module.css";
+import TranscriptReview from "./TranscriptReview";
 
-type Step = "faculty" | "program" | "courses";
+type Step = "faculty" | "program" | "courses" | "transcript";
 
 // What the student picked for one course: the term and the result ("IP" = in progress,
 // "W" = withdrawn, anything else is the grade of a completed course).
 type Choice = { term: string; result: string };
 
-const GRADES = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F", "P"];
+const GRADES = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F", "P"];
 const SEASONS = ["Spring", "Summer", "Fall"];
 
 // Re-render when the token changes (sign in or sign out in another tab).
@@ -202,6 +203,19 @@ export default function OnboardingForm() {
 
   const pickedCount = Object.keys(picked).length;
 
+  if (step === "transcript" && program) {
+    return (
+      <TranscriptReview
+        program={program}
+        version={version}
+        courses={courses}
+        grades={GRADES}
+        onBack={() => setStep("courses")}
+        onDone={() => router.replace("/chat")}
+      />
+    );
+  }
+
   return (
     <form className={formStyles.form} method="post" onSubmit={handleSubmit}>
       <p className={registerStyles.stepLabel}>
@@ -287,11 +301,18 @@ export default function OnboardingForm() {
         <>
           <header className={formStyles.heading}>
             <h2>Which courses have you taken?</h2>
-            <p>
-              Tick each course you finished or are taking now, then pick the term and your grade.
-              {" "}{program.name}, {version} curriculum.
-            </p>
+            <p>{program.name} · {version} curriculum</p>
           </header>
+          <div className={styles.options}>
+            <button type="button" className={styles.option} disabled={isBusy}
+              onClick={() => { setError(""); setStep("transcript"); }}>
+              Upload a transcript
+              <span>Review a term’s grades from your university PDF before saving.</span>
+            </button>
+          </div>
+          <p className={formStyles.status}>
+            Or select your courses below and enter each term and grade manually.
+          </p>
           <div className={styles.courseList}>
             {groups.map(([group, items]) => (
               <fieldset key={group} className={styles.group}>

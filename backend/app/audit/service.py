@@ -19,6 +19,7 @@ most progress counts and the courses of the others are extra.
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -331,8 +332,9 @@ def build_audit(
     )
 
 
-# GET /me/audit: read the signed-in student's record and curriculum, then audit it.
-def get_audit(db: Session, student_id: str) -> GraduationAudit:
+# The signed-in student's record and curriculum, read from PostgreSQL as `build_audit` takes
+# them. The what-if planner reads the same, then changes a copy.
+def audit_inputs(db: Session, student_id: str) -> dict[str, Any]:
     student = db.get(Student, int(student_id))
     if student is None or student.credentials is None:
         raise UnauthorizedError("Missing or invalid token")
@@ -384,7 +386,7 @@ def get_audit(db: Session, student_id: str) -> GraduationAudit:
     ):
         rules[group_id].prefixes.append(prefix)
 
-    return build_audit(
+    return dict(
         program=program.name,
         total_credits=program.total_credits,
         source=AuditSource(
@@ -399,3 +401,8 @@ def get_audit(db: Session, student_id: str) -> GraduationAudit:
         electives=list(rules.values()),
         record_source=student.record_source,
     )
+
+
+# GET /me/audit: read the signed-in student's record and curriculum, then audit it.
+def get_audit(db: Session, student_id: str) -> GraduationAudit:
+    return build_audit(**audit_inputs(db, student_id))

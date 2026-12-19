@@ -87,7 +87,7 @@ export default function TranscriptReview({ program, version, courses, grades, on
       {!report ? (
         <>
           <p className={form.status}>
-            {saved ? "Add another term or continue to chat." : "Choose one term’s Grades Report from the university portal. You’ll review the lecture grades before saving."}
+            {saved ? "Add another term or continue to chat." : "Choose one term’s Grades Report from the university portal. You’ll review the course grades before saving."}
           </p>
           <label className={styles.upload}>
             {busy ? "Reading report…" : saved ? "Upload another term" : "Choose a PDF"}

@@ -881,18 +881,6 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/pdf": {
-              "schema": {
-                "type": "string",
-                "contentMediaType": "application/octet-stream",
-                "title": "Pdf"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -923,6 +911,27 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "Grades report exceeds 5 MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
           }
         }
       }
@@ -933,7 +942,7 @@
           "records"
         ],
         "summary": "Confirm Transcript",
-        "description": "Save reviewed lectures for one term, leaving other attempts intact.",
+        "description": "Save reviewed course results for one term, leaving other attempts intact.",
         "operationId": "confirm_transcript_me_transcripts_put",
         "security": [
           {
@@ -1000,6 +1009,52 @@
             }
           }
         }
+      }
+    },
+    "/me/audit": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Get Audit",
+        "operationId": "get_audit_me_audit_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraduationAudit"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Student record is not set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/chat": {
@@ -1797,6 +1852,105 @@
         "title": "AdminStudent",
         "description": "A student account. Name, ID and record source stay empty until the student adds them."
       },
+      "AuditCourse": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "examples": [
+              "CSCI 101"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "in_progress",
+              "failed",
+              "not_taken"
+            ],
+            "title": "State"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title",
+          "credits",
+          "state"
+        ],
+        "title": "AuditCourse",
+        "description": "`grade` and `term` come from the attempt that counts: the latest one."
+      },
+      "AuditSource": {
+        "properties": {
+          "document": {
+            "type": "string",
+            "title": "Document",
+            "examples": [
+              "BSc Artificial Intelligence bylaws"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "examples": [
+              "2019"
+            ]
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective From"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section",
+            "examples": [
+              "Requirement groups"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "document",
+          "version",
+          "effective_from",
+          "section"
+        ],
+        "title": "AuditSource",
+        "description": "The bylaw of the student's curriculum and the part of it a result applies."
+      },
       "ChatRequest": {
         "properties": {
           "mode": {
@@ -2117,6 +2271,45 @@
         ],
         "title": "CourseSuggestion"
       },
+      "CreditsAudit": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "in_progress",
+              "remaining",
+              "unresolved"
+            ],
+            "title": "Status"
+          },
+          "required_credits": {
+            "type": "integer",
+            "title": "Required Credits"
+          },
+          "earned_credits": {
+            "type": "integer",
+            "title": "Earned Credits"
+          },
+          "in_progress_credits": {
+            "type": "integer",
+            "title": "In Progress Credits"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AuditSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "required_credits",
+          "earned_credits",
+          "in_progress_credits",
+          "source"
+        ],
+        "title": "CreditsAudit",
+        "description": "Earned and in-progress credits against the program total."
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -2178,6 +2371,107 @@
           "name"
         ],
         "title": "Faculty"
+      },
+      "GpaAudit": {
+        "properties": {
+          "gpa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpa",
+            "examples": [
+              3.12
+            ]
+          },
+          "graded_credits": {
+            "type": "integer",
+            "title": "Graded Credits"
+          },
+          "minimum": {
+            "type": "number",
+            "title": "Minimum",
+            "default": 2.0
+          },
+          "meets_minimum": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meets Minimum"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AuditSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gpa",
+          "graded_credits",
+          "meets_minimum",
+          "source"
+        ],
+        "title": "GpaAudit",
+        "description": "`gpa` is empty until the record has a course with a letter grade."
+      },
+      "GraduationAudit": {
+        "properties": {
+          "program": {
+            "type": "string",
+            "title": "Program"
+          },
+          "curriculum_version": {
+            "type": "string",
+            "title": "Curriculum Version"
+          },
+          "record_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "self",
+                  "sample"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Source"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/RequirementAudit"
+            },
+            "type": "array",
+            "title": "Requirements"
+          },
+          "credits": {
+            "$ref": "#/components/schemas/CreditsAudit"
+          },
+          "gpa": {
+            "$ref": "#/components/schemas/GpaAudit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "program",
+          "curriculum_version",
+          "record_source",
+          "requirements",
+          "credits",
+          "gpa"
+        ],
+        "title": "GraduationAudit",
+        "description": "Computed from the saved record; nothing here is stored."
       },
       "HTTPValidationError": {
         "properties": {
@@ -2687,6 +2981,58 @@
           "expires_in_seconds"
         ],
         "title": "RequestCodeResponse"
+      },
+      "RequirementAudit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "in_progress",
+              "remaining",
+              "unresolved"
+            ],
+            "title": "Status"
+          },
+          "required_credits": {
+            "type": "integer",
+            "title": "Required Credits"
+          },
+          "earned_credits": {
+            "type": "integer",
+            "title": "Earned Credits"
+          },
+          "in_progress_credits": {
+            "type": "integer",
+            "title": "In Progress Credits"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCourse"
+            },
+            "type": "array",
+            "title": "Courses"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AuditSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "required_credits",
+          "earned_credits",
+          "in_progress_credits",
+          "courses",
+          "source"
+        ],
+        "title": "RequirementAudit",
+        "description": "Credits earned and in progress against the group's minimum."
       },
       "ResetPasswordRequest": {
         "properties": {

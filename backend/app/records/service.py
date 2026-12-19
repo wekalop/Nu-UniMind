@@ -176,6 +176,12 @@ def _match_course(code: str, catalog: dict[str, Course]) -> Course | None:
     key = "".join(code.upper().split())
     if key in catalog:
         return catalog[key]
+    if "/" in key:
+        first, alternate = key.split("/", 1)
+        prefix = re.match(r"[A-Z]+", first)
+        if prefix and alternate and alternate[0].isdigit():
+            matches = [catalog[k] for k in {first, prefix[0] + alternate} if k in catalog]
+            return matches[0] if len(matches) == 1 else None
     if len(key) >= 2 and key[-1].isalpha() and key[-2].isdigit():
         return catalog.get(key[:-1])
     return None
@@ -245,7 +251,7 @@ def confirm_transcript(
                 "Confirm, correct or remove unmatched courses before saving", status_code=422
             )
         if course.id in matched:
-            raise AppError("Duplicate lecture in this term", status_code=422)
+            raise AppError("Duplicate course in this term", status_code=422)
         row.code = course.code
         matched[course.id] = row
 

@@ -2,12 +2,12 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_student_id
 from app.catalog.service import get_curriculum
-from app.core.errors import ErrorResponse
+from app.core.errors import AppError, ErrorResponse
 from app.db.session import get_db
 from app.records import service
 from app.records.schemas import (
@@ -18,6 +18,7 @@ from app.records.schemas import (
     Transcript,
     TranscriptPreview,
 )
+from app.records.transcript import MAX_TRANSCRIPT_BYTES
 
 router = APIRouter(prefix="/me", tags=["records"])
 
@@ -74,10 +75,32 @@ def save_record(
     return service.save_record(db, student_id, body)
 
 
-@router.post("/transcripts/preview", responses={**_unauthorized, **_invalid_body})
+async def _read_transcript_pdf(request: Request) -> bytes:
+    pdf = bytearray()
+    async for chunk in request.stream():
+        if len(pdf) + len(chunk) > MAX_TRANSCRIPT_BYTES:
+            raise AppError("Grades report exceeds 5 MB", status_code=413)
+        pdf.extend(chunk)
+    return bytes(pdf)
+
+
+@router.post(
+    "/transcripts/preview",
+    responses={
+        **_unauthorized,
+        **_invalid_body,
+        413: {"model": ErrorResponse, "description": "Grades report exceeds 5 MB"},
+    },
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+        }
+    },
+)
 def preview_transcript(
-    pdf: Annotated[bytes, Body(media_type="application/pdf")],
     student_id: Annotated[str, Depends(get_current_student_id)],
+    pdf: Annotated[bytes, Depends(_read_transcript_pdf)],
     db: Annotated[Session, Depends(get_db)],
     curriculum_id: int | None = None,
     program_id: int | None = None,
@@ -96,5 +119,5 @@ def confirm_transcript(
     db: Annotated[Session, Depends(get_db)],
     curriculum_id: int | None = None,
 ) -> Transcript:
-    """Save reviewed lectures for one term, leaving other attempts intact."""
+    """Save reviewed course results for one term, leaving other attempts intact."""
     return service.confirm_transcript(db, student_id, body, curriculum_id)

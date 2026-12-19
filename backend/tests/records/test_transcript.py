@@ -19,7 +19,7 @@ from app.db.models import (
 )
 from app.db.session import get_db
 from app.db.student_repository import StudentRepository
-from app.records.transcript import parse_transcript
+from app.records.transcript import MAX_TRANSCRIPT_BYTES, parse_transcript
 
 AUTH = {"Authorization": f"Bearer {create_access_token(1)}"}
 URL = "/me/transcripts"
@@ -109,6 +109,26 @@ def records(client):
             yield db
         finally:
             del client.app.dependency_overrides[get_db]
+
+
+def test_summer_report_accepts_a_graded_standalone_practical():
+    parsed = parse_transcript(report("Summer", "A+").replace("Lecture  ", "Practical"))
+
+    assert parsed.term == "Summer 2025"
+    assert [(course.code, course.grade) for course in parsed.courses] == [("CS 101i", "A+")]
+
+
+def test_preview_matches_one_catalog_code_from_a_combined_label(client, records, monkeypatch):
+    parsed = parse_transcript(
+        report("Spring").replace("CS101i: ", "CS101/102:").replace("Test", "IT")
+    )
+    monkeypatch.setattr("app.records.service.extract_transcript", lambda pdf: parsed)
+    headers = {**AUTH, "Content-Type": "application/pdf"}
+
+    response = client.post(URL + "/preview?curriculum_id=2", headers=headers, content=b"pdf")
+
+    assert response.status_code == 200
+    assert response.json()["courses"][0]["code"] == "CS 101"
 
 
 def test_preview_and_confirm(client, records, monkeypatch):
@@ -274,3 +294,11 @@ def test_student_gpa_history_uses_term_order_and_only_own_reports(client, record
 def test_invalid_pdf(client, records):
     headers = {**AUTH, "Content-Type": "application/pdf"}
     assert client.post(URL + "/preview", headers=headers, content=b"invalid").status_code == 422
+
+
+def test_preview_rejects_an_oversized_pdf(client, records):
+    headers = {**AUTH, "Content-Type": "application/pdf"}
+    response = client.post(
+        URL + "/preview", headers=headers, content=b"x" * (MAX_TRANSCRIPT_BYTES + 1)
+    )
+    assert response.status_code == 413

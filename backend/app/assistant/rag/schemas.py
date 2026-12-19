@@ -23,6 +23,12 @@ class AnswerCard(BaseModel):
     follow_ups: list[str]
 
 
+# One earlier message of the conversation, so a follow-up question can refer back to it.
+class Turn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
 # Who is asking, for Academic mode: the bylaw search scope, a line for the prompt, and
 # whether the line includes the student's courses (only then can a check be met or missing).
 class StudentContext(BaseModel):

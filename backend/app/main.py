@@ -19,6 +19,7 @@ from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.planner.router import router as planner_router
 from app.records.router import router as records_router
 
 logger = logging.getLogger(__name__)
@@ -54,6 +55,7 @@ def create_app() -> FastAPI:
     app.include_router(catalog_router)
     app.include_router(records_router)
     app.include_router(audit_router)
+    app.include_router(planner_router)
     app.include_router(chat_router)
     app.include_router(conversations_router)
     app.include_router(admin_router)

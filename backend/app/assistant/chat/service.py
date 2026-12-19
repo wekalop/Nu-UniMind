@@ -32,6 +32,8 @@ logger = logging.getLogger(__name__)
 
 # How much of the conversation a follow-up sees: about three question and answer pairs.
 HISTORY_MESSAGES = 6
+OLDER_BYLAWS = {"bsc-ai": "2019", "bsc-bi": "2018", "bsc-cs": "2017"}
+FIRST_NEW_COHORT = 25
 
 # Sample answers shown in the API docs (docs/openapi.json). Real answers come from the pipeline.
 EXAMPLE_ANSWERS: dict[Mode, ChatResponse] = {
@@ -95,12 +97,18 @@ def student_context(db: Session, student_id: str) -> StudentContext:
     except (NotFoundError, ValueError):
         return pipeline.NO_RECORD
     student = db.get(Student, int(student_id))
-    sample = " (Sample record)" if student and student.record_source == "sample" else ""
+    is_sample = student is not None and student.record_source == "sample"
+    sample = " (Sample record)" if is_sample else ""
+    program_code = data["program_code"]
+    version = data["curriculum_version"]
+    prefix = (student.student_no or "")[:2] if student else ""
+    if not is_sample and program_code in OLDER_BYLAWS and len(prefix) == 2 and prefix.isdecimal():
+        version = OLDER_BYLAWS[program_code] if int(prefix) < FIRST_NEW_COHORT else "22-23"
     courses = "; ".join(_course_line(course) for course in data["courses"])
     return StudentContext(
-        scope={"program": data["program_code"], "curriculum_version": data["curriculum_version"]},
+        scope={"program": program_code, "curriculum_version": version},
         description=(
-            f"{data['program']} student, {data['curriculum_version']} curriculum{sample}. "
+            f"{data['program']} student, {version} curriculum{sample}. "
             f"Courses: {courses or 'none entered yet'}"
         ),
         has_record=True,

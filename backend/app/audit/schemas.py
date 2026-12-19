@@ -23,7 +23,9 @@ class AuditSource(BaseModel):
 
 # One course of a requirement group and where the student stands with it.
 class AuditCourse(BaseModel):
-    """`grade` and `term` come from the attempt that counts: the latest one."""
+    """`grade` and `term` come from the attempt that counts: the latest one. `elective` names the
+    elective choice the course fills (or could fill). `counted` is false for an elective taken
+    beyond what its choice needs: it still counts in the GPA, but not toward the credits."""
 
     code: str = Field(examples=["CSCI 101"])
     title: str
@@ -31,6 +33,25 @@ class AuditCourse(BaseModel):
     state: CourseState
     grade: str | None = None
     term: str | None = None
+    elective: str | None = Field(default=None, examples=["Humanities"])
+    counted: bool = True
+
+
+# One elective choice inside a requirement group, for example "4 credits of Humanities".
+class ElectiveAudit(BaseModel):
+    """Counted in courses when `required_courses` is set ("choose 3"), otherwise in credits.
+    `compulsory` lists the courses the choice also needs, such as a track's required courses."""
+
+    name: str
+    status: AuditStatus
+    track: str | None = None
+    required_credits: int
+    required_courses: int | None = None
+    earned_credits: int
+    in_progress_credits: int
+    earned_courses: int
+    compulsory: list[str] = []
+    source: AuditSource
 
 
 # One requirement group, for example Program Core Requirements.
@@ -43,12 +64,13 @@ class RequirementAudit(BaseModel):
     earned_credits: int
     in_progress_credits: int
     courses: list[AuditCourse]
+    electives: list[ElectiveAudit] = []
     source: AuditSource
 
 
 # The degree's total credits.
 class CreditsAudit(BaseModel):
-    """Earned and in-progress credits against the program total."""
+    """Counted credits against the program total: an extra elective adds nothing."""
 
     status: AuditStatus
     required_credits: int

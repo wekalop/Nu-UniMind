@@ -116,14 +116,14 @@ def test_get_student_data_reads_real_record_for_student(db) -> None:
     assert data["courses"] == [
         {
             "code": "CSCI 207",
-            "title": "Introduction to Data Structures and Algorithms",
+            "title": course_1.title,
             "term": "Fall 2025",
             "grade": "B",
             "status": "completed",
         },
         {
             "code": "AIS 201",
-            "title": "Introduction to Artificial Intelligence",
+            "title": course_2.title,
             "term": "Spring 2026",
             "grade": None,
             "status": "in_progress",

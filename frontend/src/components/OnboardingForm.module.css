@@ -130,3 +130,101 @@
     grid-template-columns: 1fr;
   }
 }
+
+label.upload {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 28px 12px;
+  border: 1px dashed var(--blue);
+  border-radius: var(--radius-sm);
+  color: var(--blue);
+  background: var(--sky-tint);
+  font-weight: 600;
+  text-align: center;
+}
+
+.upload:focus-within {
+  outline: 2px solid var(--navy);
+  outline-offset: 3px;
+}
+
+.upload input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.upload span, .totals dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.totals {
+  display: flex;
+  justify-content: space-around;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 8px;
+  background: var(--sky-tint);
+  border-radius: var(--radius-sm);
+  text-align: center;
+}
+
+.totals dd {
+  margin: 4px 0 0;
+  color: var(--navy);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.reviewRow {
+  padding: 4px 0 14px;
+  border-top: 1px solid var(--line);
+  color: var(--navy);
+  font-size: 14px;
+}
+
+.rowTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.reviewRow p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.reviewFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px;
+  gap: 8px;
+}
+
+.reviewFields label, .reviewFields select {
+  min-width: 0;
+}
+
+.reviewFields select {
+  margin-top: 4px;
+  text-overflow: ellipsis;
+}
+
+.reviewFields select[aria-invalid="true"] {
+  border-color: var(--status-unresolved-fg);
+}
+
+.reviewRow button.suggestion {
+  margin-top: 8px;
+  background: var(--sky-tint);
+  color: var(--navy);
+  text-align: left;
+}
+
+@media (max-width: 420px) {
+  .reviewFields { grid-template-columns: 1fr; }
+}

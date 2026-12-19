@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.errors import NotFoundError
-from app.db.models import Curriculum, Enrollment, Student
+from app.db.models import Curriculum, Enrollment, Student, TranscriptTerm
 from app.db.session import get_sessionmaker
 
 
@@ -26,6 +26,14 @@ class StudentCourseData(TypedDict):
     status: Literal["completed", "in_progress", "withdrawn"]
 
 
+class TermData(TypedDict):
+    term: str
+    term_gpa: float
+    overall_gpa: float
+    attempted_credits: float
+    earned_credits: float
+
+
 class StudentData(TypedDict):
     """Student record contract consumed by the Academic RAG pipeline.
 
@@ -37,11 +45,15 @@ class StudentData(TypedDict):
     program_code: str
     curriculum_version: str
     courses: list[StudentCourseData]
+    overall_gpa: float | None
+    term_history: list[TermData]
 
 
 # Bylaw vector search filters use a short program code; the DB stores the program name.
 _PROGRAM_CODES = {
     "BSc Artificial Intelligence": "bsc-ai",
+    "BSc Biomedical Informatics": "bsc-bi",
+    "BSc Computer Science": "bsc-cs",
 }
 
 
@@ -50,6 +62,11 @@ def _program_code(program_name: str) -> str:
         return _PROGRAM_CODES[program_name]
     except KeyError as exc:
         raise ValueError(f"No program_code mapping for program {program_name!r}") from exc
+
+
+def _term_order(report: TranscriptTerm) -> tuple[int, int]:
+    season, year = report.term.split()
+    return int(year), ("Spring", "Summer", "Fall").index(season)
 
 
 def _load_student_data(student_id: str | int, session: Session) -> StudentData:
@@ -85,12 +102,25 @@ def _load_student_data(student_id: str | int, session: Session) -> StudentData:
         for enrollment in enrollments
     ]
 
+    reports = session.scalars(select(TranscriptTerm).where(TranscriptTerm.student_id == student.id))
+    history: list[TermData] = [
+        {
+            "term": report.term,
+            "term_gpa": report.term_gpa,
+            "overall_gpa": report.overall_gpa,
+            "attempted_credits": report.attempted_credits,
+            "earned_credits": report.earned_credits,
+        }
+        for report in sorted(reports, key=_term_order)
+    ]
     return {
         "student_id": str(student.id),
         "program": program.name,
         "program_code": _program_code(program.name),
         "curriculum_version": student.curriculum.version,
         "courses": courses,
+        "overall_gpa": history[-1]["overall_gpa"] if history else None,
+        "term_history": history,
     }
 
 
@@ -107,6 +137,8 @@ class StudentRepository:
         - program / program_code: the student's program
         - curriculum_version: the version the student follows (not the newest)
         - courses: taken courses with term, grade, and status
+        - term_history: confirmed reports, oldest first
+        - overall_gpa: latest reported cumulative GPA, or None without a report
         """
         if session is not None:
             return _load_student_data(student_id, session)

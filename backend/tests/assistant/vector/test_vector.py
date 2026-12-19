@@ -6,7 +6,7 @@ import pytest
 from langchain_core.embeddings import Embeddings
 from qdrant_client import QdrantClient
 
-from app.assistant.vector.ingestion import CHUNK_SIZE, chunk_pages, extract_pages
+from app.assistant.vector.ingestion import CHUNK_SIZE, chunk_pages, extract_pages, read_procedure
 from app.assistant.vector.schemas import DocumentMetadata, SearchFilters
 from app.assistant.vector.service import LocalEmbeddings, VectorStore, get_embeddings
 from app.core.config import Settings
@@ -60,6 +60,23 @@ def test_retrieval_returns_evidence_and_reingestion_is_idempotent(store):
     assert results[0].version == "2019"
     assert results[0].score == pytest.approx(1)
     assert "requires" in results[0].text
+
+
+def test_markdown_procedure_preserves_form_link_and_replaces_its_passage(store, tmp_path):
+    path = tmp_path / "petitions.md"
+    url = "https://forms.example.edu/petition?version=1&language=en"
+    path.write_text(f"# Petition Request\n\n1. Open the [form]({url}).\n2. Attach a PDF.")
+    passage = read_procedure(path)
+    store.ingest([passage])
+    path.write_text(f"# Petition Request\n\n1. Open the [form]({url}).\n2. Attach one PDF.")
+    updated = read_procedure(path)
+    store.ingest([updated])
+
+    (result,) = store.search("procedure", "How do I submit a Petition Request?")
+    assert result.chunk_id == passage.chunk_id == updated.chunk_id
+    assert result.source_url == url
+    assert "Attach one PDF" in result.text
+    assert url not in result.text
 
 
 @pytest.mark.parametrize(

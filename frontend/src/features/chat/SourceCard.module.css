@@ -106,6 +106,13 @@
   overflow-wrap: anywhere;
 }
 
+.officialLink {
+  display: inline-block;
+  padding: 6px 12px 2px 46px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 800px) {
   .summary {
     align-items: flex-start;

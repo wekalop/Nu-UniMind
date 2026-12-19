@@ -119,6 +119,10 @@ label.upload {
   font-weight: 400;
 }
 
+.uploadIssues {
+  list-style-position: inside;
+}
+
 .totals {
   display: flex;
   justify-content: space-around;

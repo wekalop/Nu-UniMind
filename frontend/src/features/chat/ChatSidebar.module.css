@@ -23,7 +23,8 @@
   gap: 6px;
 }
 
-.navigation button {
+.navigation button,
+.navigation a {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -36,7 +37,12 @@
   color: var(--surface);
   text-align: left;
   font-size: 14px;
+  text-decoration: none;
   cursor: pointer;
+}
+
+.navigation a:hover:not(.active) {
+  background: color-mix(in srgb, var(--blue) 12%, var(--navy));
 }
 
 .navigation button:disabled {
@@ -126,6 +132,7 @@
 }
 
 .navigation button:focus-visible,
+.navigation a:focus-visible,
 .signOut:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 3px;

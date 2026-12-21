@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import UniMindBrand from "@/components/UniMindBrand";
 import HistoryList from "./HistoryList";
 import StudentAvatar from "./StudentAvatar";
@@ -5,8 +7,11 @@ import styles from "./ChatSidebar.module.css";
 
 type ChatSidebarProps = {
   onSignOut: () => void;
-  onOpenConversation: (conversationId: number) => void;
-  activeConversationId: number | null;
+  // The page the student is on; recent chats show on the chat page only.
+  current?: "chat" | "academics";
+  onOpenConversation?: (conversationId: number) => void;
+  activeConversationId?: number | null;
+  historyRefreshKey?: number;
   studentId: string;
   name: string | null;
   studentNo: string | null;
@@ -19,10 +24,13 @@ function shortName(name: string | null): string {
   return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1]}` : parts[0];
 }
 
+// The app's sidebar: navigation, recent chats on the chat page, and the student's profile.
 export default function ChatSidebar({
   onSignOut,
+  current = "chat",
   onOpenConversation,
-  activeConversationId,
+  activeConversationId = null,
+  historyRefreshKey,
   studentId,
   name,
   studentNo,
@@ -41,31 +49,39 @@ export default function ChatSidebar({
           Home
         </button>
 
-        <button
-          type="button"
-          className={styles.active}
-          aria-current="page"
+        <Link
+          href="/chat"
+          className={current === "chat" ? styles.active : undefined}
+          aria-current={current === "chat" ? "page" : undefined}
         >
           Ask UniMind
-          <span className={styles.activeDot} />
-        </button>
+          {current === "chat" && <span className={styles.activeDot} />}
+        </Link>
 
-        <button type="button" disabled>
+        <Link
+          href="/academics"
+          className={current === "academics" ? styles.active : undefined}
+          aria-current={current === "academics" ? "page" : undefined}
+        >
           My Academics
-        </button>
+          {current === "academics" && <span className={styles.activeDot} />}
+        </Link>
 
         <button type="button" disabled>
           University Procedures
         </button>
       </nav>
 
-      <section className={styles.recentChats} aria-labelledby="recent-chats-heading">
-        <h2 id="recent-chats-heading">Recent chats</h2>
-        <HistoryList
-          activeConversationId={activeConversationId}
-          onOpenConversation={onOpenConversation}
-        />
-      </section>
+      {onOpenConversation && (
+        <section className={styles.recentChats} aria-labelledby="recent-chats-heading">
+          <h2 id="recent-chats-heading">Recent chats</h2>
+          <HistoryList
+            activeConversationId={activeConversationId}
+            onOpenConversation={onOpenConversation}
+            refreshKey={historyRefreshKey}
+          />
+        </section>
+      )}
 
       <div className={styles.profile}>
         <StudentAvatar seed={studentId} size={40} />

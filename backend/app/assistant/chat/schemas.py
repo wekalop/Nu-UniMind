@@ -9,9 +9,12 @@ Mode = Literal["academic", "docs"]
 
 # A question for one assistant; `stream` asks for server-sent events.
 class ChatRequest(BaseModel):
+    """Leave `conversation_id` out to start a new conversation; send it to continue one."""
+
     mode: Mode
     question: str = Field(min_length=1)
     stream: bool = False
+    conversation_id: int | None = Field(default=None, examples=[12])
 
 
 # A passage an answer cites.
@@ -23,6 +26,7 @@ class Source(BaseModel):
     version: str
     excerpt: str | None = None
     document_id: str | None = None
+    source_url: str | None = Field(default=None, pattern=r"^https://")
 
 
 # One condition behind an Academic answer, with the numbers of the sources it rests on.
@@ -62,3 +66,6 @@ class ChatResponse(BaseModel):
     sources: list[Source]
     structured: StructuredAnswer | None = None
     suggestions: list[Suggestion] = []
+    conversation_id: int | None = Field(
+        default=None, description="The conversation this answer was saved to."
+    )

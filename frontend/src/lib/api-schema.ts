@@ -224,6 +224,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalog/programs/{program_id}/onboarding-curriculum": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Onboarding Curriculum */
+        get: operations["get_onboarding_curriculum_catalog_programs__program_id__onboarding_curriculum_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -269,6 +286,97 @@ export interface paths {
         /** Save Record */
         put: operations["save_record_me_record_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/transcripts/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Transcript
+         * @description Preview a report using the selected program and version or the saved curriculum.
+         */
+        post: operations["preview_transcript_me_transcripts_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/transcripts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Confirm Transcript
+         * @description Save reviewed course results for one term, leaving other attempts intact.
+         */
+        put: operations["confirm_transcript_me_transcripts_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Audit */
+        get: operations["get_audit_me_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Plan */
+        get: operations["get_plan_me_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/plan/what-if": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What If */
+        post: operations["what_if_me_plan_what_if_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -424,7 +532,72 @@ export interface components {
              */
             created_at: string;
         };
-        /** ChatRequest */
+        /**
+         * AuditCourse
+         * @description `grade` and `term` come from the attempt that counts: the latest one. `elective` names the
+         *     elective choice the course fills (or could fill). `counted` is false for an elective taken
+         *     beyond what its choice needs: it still counts in the GPA, but not toward the credits.
+         */
+        AuditCourse: {
+            /**
+             * Code
+             * @example CSCI 101
+             */
+            code: string;
+            /** Title */
+            title: string;
+            /** Credits */
+            credits: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "passed" | "in_progress" | "failed" | "not_taken";
+            /** Grade */
+            grade?: string | null;
+            /** Term */
+            term?: string | null;
+            /**
+             * Elective
+             * @example Humanities
+             */
+            elective?: string | null;
+            /**
+             * Counted
+             * @default true
+             */
+            counted: boolean;
+        };
+        /**
+         * AuditSource
+         * @description The bylaw of the student's curriculum and the part of it a result applies.
+         */
+        AuditSource: {
+            /**
+             * Document
+             * @example BSc Artificial Intelligence bylaws
+             */
+            document: string;
+            /**
+             * Version
+             * @example 2019
+             */
+            version: string;
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /**
+             * Section
+             * @example Requirement groups
+             */
+            section: string;
+        };
+        /**
+         * ChatRequest
+         * @description Leave `conversation_id` out to start a new conversation; send it to continue one.
+         */
         ChatRequest: {
             /**
              * Mode
@@ -438,6 +611,11 @@ export interface components {
              * @default false
              */
             stream: boolean;
+            /**
+             * Conversation Id
+             * @example 12
+             */
+            conversation_id?: number | null;
         };
         /**
          * ChatResponse
@@ -454,6 +632,11 @@ export interface components {
              * @default []
              */
             suggestions: components["schemas"]["Suggestion"][];
+            /**
+             * Conversation Id
+             * @description The conversation this answer was saved to.
+             */
+            conversation_id?: number | null;
         };
         /**
          * Check
@@ -561,6 +744,63 @@ export interface components {
              */
             prerequisites: string[];
         };
+        /** CourseSuggestion */
+        CourseSuggestion: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * CreditsAudit
+         * @description Counted credits against the program total: an extra elective adds nothing.
+         */
+        CreditsAudit: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "complete" | "in_progress" | "remaining" | "unresolved";
+            /** Required Credits */
+            required_credits: number;
+            /** Earned Credits */
+            earned_credits: number;
+            /** In Progress Credits */
+            in_progress_credits: number;
+            source: components["schemas"]["AuditSource"];
+        };
+        /**
+         * ElectiveAudit
+         * @description Counted in courses when `required_courses` is set ("choose 3"), otherwise in credits.
+         *     `compulsory` lists the courses the choice also needs, such as a track's required courses.
+         */
+        ElectiveAudit: {
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "complete" | "in_progress" | "remaining" | "unresolved";
+            /** Track */
+            track?: string | null;
+            /** Required Credits */
+            required_credits: number;
+            /** Required Courses */
+            required_courses?: number | null;
+            /** Earned Credits */
+            earned_credits: number;
+            /** In Progress Credits */
+            in_progress_credits: number;
+            /** Earned Courses */
+            earned_courses: number;
+            /**
+             * Compulsory
+             * @default []
+             */
+            compulsory: string[];
+            source: components["schemas"]["AuditSource"];
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /** Code */
@@ -583,6 +823,43 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * GpaAudit
+         * @description `gpa` is empty until the record has a course with a letter grade.
+         */
+        GpaAudit: {
+            /**
+             * Gpa
+             * @example 3.12
+             */
+            gpa: number | null;
+            /** Graded Credits */
+            graded_credits: number;
+            /**
+             * Minimum
+             * @default 2
+             */
+            minimum: number;
+            /** Meets Minimum */
+            meets_minimum: boolean | null;
+            source: components["schemas"]["AuditSource"];
+        };
+        /**
+         * GraduationAudit
+         * @description Computed from the saved record; nothing here is stored.
+         */
+        GraduationAudit: {
+            /** Program */
+            program: string;
+            /** Curriculum Version */
+            curriculum_version: string;
+            /** Record Source */
+            record_source: ("self" | "sample") | null;
+            /** Requirements */
+            requirements: components["schemas"]["RequirementAudit"][];
+            credits: components["schemas"]["CreditsAudit"];
+            gpa: components["schemas"]["GpaAudit"];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -596,6 +873,19 @@ export interface components {
             env: string;
             /** Version */
             version: string;
+        };
+        /** Lecture */
+        Lecture: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+            /** Confirmed Code */
+            confirmed_code?: string | null;
+            /** Credits */
+            credits: number;
+            /** Grade */
+            grade?: ("A+" | "A" | "A-" | "B+" | "B" | "B-" | "C+" | "C" | "C-" | "D+" | "D" | "F" | "P") | ("W" | "I" | "IP") | null;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -658,6 +948,50 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** OnboardingCurriculum */
+        OnboardingCurriculum: {
+            /** Version */
+            version: string;
+            /** Courses */
+            courses: components["schemas"]["Course"][];
+        };
+        /**
+         * PlanCourse
+         * @description `code` is empty for a block of credits the catalog lists no course for. An elective is an
+         *     example: any course of the same `elective` choice works.
+         */
+        PlanCourse: {
+            /**
+             * Code
+             * @example AIS 301
+             */
+            code: string | null;
+            /** Title */
+            title: string;
+            /** Credits */
+            credits: number;
+            /** Requirement */
+            requirement?: string | null;
+            /** Elective */
+            elective?: string | null;
+        };
+        /** PlanTerm */
+        PlanTerm: {
+            /**
+             * Term
+             * @example Spring 2027
+             */
+            term: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "current" | "planned";
+            /** Credits */
+            credits: number;
+            /** Courses */
+            courses: components["schemas"]["PlanCourse"][];
+        };
         /**
          * Profile
          * @description Name and ID stay empty until the student adds them. `program`, `curriculum_version`
@@ -682,6 +1016,8 @@ export interface components {
             curriculum_version?: string | null;
             /** Record Source */
             record_source?: ("self" | "sample") | null;
+            /** Transcript Reminder Term */
+            transcript_reminder_term?: string | null;
         };
         /**
          * ProfileIn
@@ -745,7 +1081,7 @@ export interface components {
              * Grade
              * @example B+
              */
-            grade?: ("A" | "A-" | "B+" | "B" | "B-" | "C+" | "C" | "C-" | "D+" | "D" | "F" | "P") | null;
+            grade?: ("A+" | "A" | "A-" | "B+" | "B" | "B-" | "C+" | "C" | "C-" | "D+" | "D" | "F" | "P") | null;
         };
         /** RequestCodeRequest */
         RequestCodeRequest: {
@@ -758,6 +1094,33 @@ export interface components {
             email: string;
             /** Expires In Seconds */
             expires_in_seconds: number;
+        };
+        /**
+         * RequirementAudit
+         * @description Credits earned and in progress against the group's minimum.
+         */
+        RequirementAudit: {
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "complete" | "in_progress" | "remaining" | "unresolved";
+            /** Required Credits */
+            required_credits: number;
+            /** Earned Credits */
+            earned_credits: number;
+            /** In Progress Credits */
+            in_progress_credits: number;
+            /** Courses */
+            courses: components["schemas"]["AuditCourse"][];
+            /**
+             * Electives
+             * @default []
+             */
+            electives: components["schemas"]["ElectiveAudit"][];
+            source: components["schemas"]["AuditSource"];
         };
         /** ResetPasswordRequest */
         ResetPasswordRequest: {
@@ -793,6 +1156,8 @@ export interface components {
             excerpt?: string | null;
             /** Document Id */
             document_id?: string | null;
+            /** Source Url */
+            source_url?: string | null;
         };
         /**
          * StructuredAnswer
@@ -861,6 +1226,35 @@ export interface components {
             courses: components["schemas"]["RecordCourse"][];
         };
         /**
+         * StudyPlan
+         * @description `graduation_term` is empty when some course cannot be placed (`unscheduled`), for example
+         *     because a prerequisite is missing from the plan.
+         */
+        StudyPlan: {
+            /** Terms */
+            terms: components["schemas"]["PlanTerm"][];
+            /**
+             * Graduation Term
+             * @example Spring 2028
+             */
+            graduation_term: string | null;
+            /**
+             * Unscheduled
+             * @default []
+             */
+            unscheduled: components["schemas"]["PlanCourse"][];
+            /**
+             * Max Credits
+             * @description Most credits planned in a Fall or Spring term.
+             */
+            max_credits: number;
+            /** Summer Max Credits */
+            summer_max_credits: number;
+            /** Assumptions */
+            assumptions: string[];
+            source: components["schemas"]["AuditSource"];
+        };
+        /**
          * Suggestion
          * @description `question` is set for kind `question`; `target` (an app path) for kind `action`.
          */
@@ -876,6 +1270,46 @@ export interface components {
             question?: string | null;
             /** Target */
             target?: string | null;
+        };
+        /** Transcript */
+        Transcript: {
+            /** Term */
+            term: string;
+            /** Attempted Credits */
+            attempted_credits: number;
+            /** Earned Credits */
+            earned_credits: number;
+            /** Term Gpa */
+            term_gpa: number;
+            /** Overall Gpa */
+            overall_gpa: number;
+            /** Courses */
+            courses: components["schemas"]["Lecture"][];
+        };
+        /** TranscriptPreview */
+        TranscriptPreview: {
+            /** Term */
+            term: string;
+            /** Attempted Credits */
+            attempted_credits: number;
+            /** Earned Credits */
+            earned_credits: number;
+            /** Term Gpa */
+            term_gpa: number;
+            /** Overall Gpa */
+            overall_gpa: number;
+            /** Courses */
+            courses: components["schemas"]["Lecture"][];
+            /** Curriculum Id */
+            curriculum_id: number;
+            /** Curriculum Version */
+            curriculum_version: string;
+            /** Unmatched Codes */
+            unmatched_codes: string[];
+            /** Suggestions */
+            suggestions: {
+                [key: string]: components["schemas"]["CourseSuggestion"][];
+            };
         };
         /** ValidationError */
         ValidationError: {
@@ -901,6 +1335,43 @@ export interface components {
         VerifyCodeResponse: {
             /** Registration Token */
             registration_token: string;
+        };
+        /**
+         * WhatIfChange
+         * @description `code` is needed for postpone and drop; `term` (a summer, like "Summer 2027") for
+         *     add_summer.
+         */
+        WhatIfChange: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "postpone" | "drop" | "add_summer";
+            /**
+             * Code
+             * @example AIS 301
+             */
+            code?: string | null;
+            /**
+             * Term
+             * @example Summer 2027
+             */
+            term?: string | null;
+        };
+        /** WhatIfRequest */
+        WhatIfRequest: {
+            /** Changes */
+            changes: components["schemas"]["WhatIfChange"][];
+        };
+        /**
+         * WhatIfResult
+         * @description `graduation_change` compares the two graduation terms; empty when either is unknown.
+         */
+        WhatIfResult: {
+            baseline: components["schemas"]["StudyPlan"];
+            scenario: components["schemas"]["StudyPlan"];
+            /** Graduation Change */
+            graduation_change: ("earlier" | "same" | "later") | null;
         };
     };
     responses: never;
@@ -1410,6 +1881,55 @@ export interface operations {
             };
         };
     };
+    get_onboarding_curriculum_catalog_programs__program_id__onboarding_curriculum_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingCurriculum"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_profile_me_get: {
         parameters: {
             query?: never;
@@ -1530,7 +2050,242 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Conflict with a confirmed transcript */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Invalid body, a course outside the curriculum or listed twice */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    preview_transcript_me_transcripts_preview_post: {
+        parameters: {
+            query?: {
+                curriculum_id?: number | null;
+                program_id?: number | null;
+                version?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptPreview"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Grades report exceeds 5 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirm_transcript_me_transcripts_put: {
+        parameters: {
+            query?: {
+                curriculum_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Transcript"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transcript"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_audit_me_audit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraduationAudit"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Student record is not set up */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_plan_me_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyPlan"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Student record is not set up */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    what_if_me_plan_what_if_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatIfRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatIfResult"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Student record is not set up */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid change or a course not in the plan */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1573,7 +2328,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request body */
+            /** @description Conversation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request body, or a conversation of the other assistant */
             422: {
                 headers: {
                     [name: string]: unknown;

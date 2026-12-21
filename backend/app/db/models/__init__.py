@@ -9,12 +9,15 @@ from app.db.models.catalog import (
     CoursePrerequisite,
     Curriculum,
     CurriculumCourse,
+    ElectiveGroup,
+    ElectiveGroupCourse,
+    ElectiveGroupPrefix,
     Faculty,
     Program,
     Requirement,
 )
 from app.db.models.conversation import Conversation, Message
-from app.db.models.student import Enrollment, Student, StudentCredential
+from app.db.models.student import Enrollment, Student, StudentCredential, TranscriptTerm
 from app.db.models.verification import VerificationCode
 
 __all__ = [
@@ -24,6 +27,9 @@ __all__ = [
     "CoursePrerequisite",
     "Curriculum",
     "CurriculumCourse",
+    "ElectiveGroup",
+    "ElectiveGroupCourse",
+    "ElectiveGroupPrefix",
     "Enrollment",
     "Faculty",
     "Message",
@@ -31,5 +37,6 @@ __all__ = [
     "Requirement",
     "Student",
     "StudentCredential",
+    "TranscriptTerm",
     "VerificationCode",
 ]

@@ -17,9 +17,13 @@ def test_all_tables_exist() -> None:
         "courses",
         "curriculum_courses",
         "course_prerequisites",
+        "elective_groups",
+        "elective_group_courses",
+        "elective_group_prefixes",
         "students",
         "student_credentials",
         "enrollments",
+        "transcript_terms",
         "conversations",
         "messages",
         "verification_codes",
@@ -50,9 +54,38 @@ def test_a_course_counts_once_per_curriculum() -> None:
 
 
 # The bylaw lists zero-credit courses, so the catalog must accept them; negative hours stay out.
+# Hours sit on the curriculum row, because the same course can differ between curricula.
 def test_a_course_may_carry_no_credit_hours() -> None:
-    checks = {str(c.sqltext) for c in TABLES["courses"].constraints if hasattr(c, "sqltext")}
+    checks = {
+        str(c.sqltext) for c in TABLES["curriculum_courses"].constraints if hasattr(c, "sqltext")
+    }
     assert "credits >= 0" in checks
+
+
+# The shared course row holds the code and title only, so hours have one source of truth.
+def test_a_course_row_holds_no_credit_hours() -> None:
+    assert "credits" not in TABLES["courses"].c
+
+
+def test_a_prerequisite_belongs_to_one_curriculum() -> None:
+    primary_key = {c.name for c in TABLES["course_prerequisites"].primary_key.columns}
+    assert primary_key == {"curriculum_id", "course_id", "prerequisite_id"}
+
+
+# One course may be listed by two elective groups (the CS tracks share electives), so the key is
+# the group and the course, not the course alone.
+def test_an_elective_choice_names_a_course_once_per_group() -> None:
+    primary_key = {c.name for c in TABLES["elective_group_courses"].primary_key.columns}
+    assert primary_key == {"elective_group_id", "course_id"}
+
+
+def test_an_elective_link_points_at_a_group_and_a_curriculum_course() -> None:
+    targets = {
+        element.target_fullname.split(".")[0]
+        for constraint in TABLES["elective_group_courses"].foreign_key_constraints
+        for element in constraint.elements
+    }
+    assert targets == {"elective_groups", "curriculum_courses"}
 
 
 def test_a_student_cannot_repeat_a_course_in_the_same_term() -> None:

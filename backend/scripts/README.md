@@ -3,8 +3,9 @@
 One-off commands run from the `backend/` folder, for example:
 
 ```bash
-python -m scripts.ingest  # parse, tag, chunk and embed sources into the Vector DB (Farha)
-python -m scripts.seed    # extract the AI 2019 bylaw and load its catalog into PostgreSQL
+python -m scripts.ingest        # parse, tag, chunk and embed sources into the Vector DB (Farha)
+python -m scripts.seed          # extract the AI 2019 bylaw and load its catalog into PostgreSQL
+python -m scripts.seed_samples  # load the three sample students from data/synthetic into PostgreSQL (Marwa)
 ```
 
 `scripts.seed` inserts what the database is missing, so it is safe to run more than once.
@@ -14,9 +15,34 @@ python -m scripts.seed    # extract the AI 2019 bylaw and load its catalog into 
 python -m scripts.seed --dry-run
 ```
 
+`scripts.seed_samples` loads `data/synthetic/sample-students.json` (three clearly labelled sample
+students). It matches on `student_no`, so it is safe to run more than once. Run `scripts.seed`
+first so the curriculum and courses exist.
+
+```bash
+python -m scripts.seed_samples --dry-run
+python -m scripts.seed_samples
+```
+
 Scripts reuse `app.core.config` and `app.db.session`; they never read environment variables directly.
 
+## Ingest university procedures
+
+From `backend/`, load the Markdown guides in `data/sources/procedures/` into the configured
+Vector DB. Each guide uses an H1 title and its official form or portal as the first web link.
+Run ingestion again when you edit a guide to update its passage.
+
+```bash
+python -m scripts.ingest --procedures --dry-run
+python -m scripts.ingest --procedures
+python -m scripts.retrieval "How do I request an enrollment letter?" --kind procedure
+```
+
 ## Extract the bylaw catalogs
+
+Use `python -m scripts.seed --itcs` to load both curricula for AI, Biomedical Informatics
+and Computer Science into PostgreSQL. Local Docker startup runs this command. Onboarding
+selects the curriculum based on the student's NU ID once they choose their major.
 
 From `backend/`, generate AI 2019, Biomedical Informatics 2018, and Computer Science 2017.
 Use `ai`, `bi`, or `cs` in place of `all` for one program.

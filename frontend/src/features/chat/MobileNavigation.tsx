@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import HistoryList from "./HistoryList";
 import styles from "./MobileNavigation.module.css";
@@ -7,11 +8,13 @@ import styles from "./MobileNavigation.module.css";
 type MobileNavigationProps = {
   activeConversationId: number | null;
   onOpenConversation: (conversationId: number) => void;
+  historyRefreshKey?: number;
 };
 
 export default function MobileNavigation({
   activeConversationId,
   onOpenConversation,
+  historyRefreshKey,
 }: MobileNavigationProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const historyButtonRef = useRef<HTMLButtonElement>(null);
@@ -91,11 +94,7 @@ export default function MobileNavigation({
           <span>Ask</span>
         </button>
 
-        <button
-          type="button"
-          className={styles.navButton}
-          disabled
-        >
+        <Link href="/academics" className={styles.navButton}>
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -107,7 +106,7 @@ export default function MobileNavigation({
             <path d="M6 11v6l6 3 6-3v-6" />
           </svg>
           <span>Study</span>
-        </button>
+        </Link>
 
         <button
           type="button"
@@ -181,6 +180,7 @@ export default function MobileNavigation({
           <HistoryList
             activeConversationId={activeConversationId}
             onOpenConversation={handleOpenConversation}
+            refreshKey={historyRefreshKey}
           />
         </div>
       </dialog>

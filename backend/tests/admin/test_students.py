@@ -170,7 +170,7 @@ def test_only_a_university_email_is_accepted(client, admin, email):
 # Deleting a student also deletes their login, enrollments, conversations and messages.
 def test_admin_deletes_a_student_and_everything_they_own(client, db, admin):
     student = make_account(db, "leaving.student@nu.edu.eg")
-    course = models.Course(code="ADM 101", title="Admin Testing", credits=3)
+    course = models.Course(code="ADM 101", title="Admin Testing")
     db.add(course)
     db.flush()
     db.add(

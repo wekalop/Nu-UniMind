@@ -640,6 +640,73 @@
         }
       }
     },
+    "/catalog/programs/{program_id}/onboarding-curriculum": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Get Onboarding Curriculum",
+        "operationId": "get_onboarding_curriculum_catalog_programs__program_id__onboarding_curriculum_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "program_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Program Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingCurriculum"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "tags": [
@@ -790,8 +857,369 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict with a confirmed transcript",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Invalid body, a course outside the curriculum or listed twice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/me/transcripts/preview": {
+      "post": {
+        "tags": [
+          "records"
+        ],
+        "summary": "Preview Transcript",
+        "description": "Preview a report using the selected program and version or the saved curriculum.",
+        "operationId": "preview_transcript_me_transcripts_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "curriculum_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Curriculum Id"
+            }
+          },
+          {
+            "name": "program_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Program Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Grades report exceeds 5 MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/transcripts": {
+      "put": {
+        "tags": [
+          "records"
+        ],
+        "summary": "Confirm Transcript",
+        "description": "Save reviewed course results for one term, leaving other attempts intact.",
+        "operationId": "confirm_transcript_me_transcripts_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "curriculum_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Curriculum Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Transcript"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcript"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/audit": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Get Audit",
+        "operationId": "get_audit_me_audit_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraduationAudit"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Student record is not set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/me/plan": {
+      "get": {
+        "tags": [
+          "planner"
+        ],
+        "summary": "Get Plan",
+        "operationId": "get_plan_me_plan_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Student record is not set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/me/plan/what-if": {
+      "post": {
+        "tags": [
+          "planner"
+        ],
+        "summary": "What If",
+        "operationId": "what_if_me_plan_what_if_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatIfRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatIfResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Student record is not set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid change or a course not in the plan",
             "content": {
               "application/json": {
                 "schema": {
@@ -893,7 +1321,7 @@
                         {
                           "kind": "action",
                           "label": "Open graduation audit",
-                          "target": "/academics/audit"
+                          "target": "/academics"
                         }
                       ]
                     }
@@ -930,8 +1358,18 @@
               }
             }
           },
+          "404": {
+            "description": "Conversation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request body",
+            "description": "Invalid request body, or a conversation of the other assistant",
             "content": {
               "application/json": {
                 "schema": {
@@ -1593,6 +2031,124 @@
         "title": "AdminStudent",
         "description": "A student account. Name, ID and record source stay empty until the student adds them."
       },
+      "AuditCourse": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "examples": [
+              "CSCI 101"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "in_progress",
+              "failed",
+              "not_taken"
+            ],
+            "title": "State"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term"
+          },
+          "elective": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elective",
+            "examples": [
+              "Humanities"
+            ]
+          },
+          "counted": {
+            "type": "boolean",
+            "title": "Counted",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title",
+          "credits",
+          "state"
+        ],
+        "title": "AuditCourse",
+        "description": "`grade` and `term` come from the attempt that counts: the latest one. `elective` names the\nelective choice the course fills (or could fill). `counted` is false for an elective taken\nbeyond what its choice needs: it still counts in the GPA, but not toward the credits."
+      },
+      "AuditSource": {
+        "properties": {
+          "document": {
+            "type": "string",
+            "title": "Document",
+            "examples": [
+              "BSc Artificial Intelligence bylaws"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "examples": [
+              "2019"
+            ]
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective From"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section",
+            "examples": [
+              "Requirement groups"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "document",
+          "version",
+          "effective_from",
+          "section"
+        ],
+        "title": "AuditSource",
+        "description": "The bylaw of the student's curriculum and the part of it a result applies."
+      },
       "ChatRequest": {
         "properties": {
           "mode": {
@@ -1612,6 +2168,20 @@
             "type": "boolean",
             "title": "Stream",
             "default": false
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id",
+            "examples": [
+              12
+            ]
           }
         },
         "type": "object",
@@ -1619,7 +2189,8 @@
           "mode",
           "question"
         ],
-        "title": "ChatRequest"
+        "title": "ChatRequest",
+        "description": "Leave `conversation_id` out to start a new conversation; send it to continue one."
       },
       "ChatResponse": {
         "properties": {
@@ -1651,6 +2222,18 @@
             "type": "array",
             "title": "Suggestions",
             "default": []
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id",
+            "description": "The conversation this answer was saved to."
           }
         },
         "type": "object",
@@ -1868,6 +2451,142 @@
         "title": "Course",
         "description": "A course of one curriculum, with the requirement group it counts toward."
       },
+      "CourseSuggestion": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title"
+        ],
+        "title": "CourseSuggestion"
+      },
+      "CreditsAudit": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "in_progress",
+              "remaining",
+              "unresolved"
+            ],
+            "title": "Status"
+          },
+          "required_credits": {
+            "type": "integer",
+            "title": "Required Credits"
+          },
+          "earned_credits": {
+            "type": "integer",
+            "title": "Earned Credits"
+          },
+          "in_progress_credits": {
+            "type": "integer",
+            "title": "In Progress Credits"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AuditSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "required_credits",
+          "earned_credits",
+          "in_progress_credits",
+          "source"
+        ],
+        "title": "CreditsAudit",
+        "description": "Counted credits against the program total: an extra elective adds nothing."
+      },
+      "ElectiveAudit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "in_progress",
+              "remaining",
+              "unresolved"
+            ],
+            "title": "Status"
+          },
+          "track": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track"
+          },
+          "required_credits": {
+            "type": "integer",
+            "title": "Required Credits"
+          },
+          "required_courses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Courses"
+          },
+          "earned_credits": {
+            "type": "integer",
+            "title": "Earned Credits"
+          },
+          "in_progress_credits": {
+            "type": "integer",
+            "title": "In Progress Credits"
+          },
+          "earned_courses": {
+            "type": "integer",
+            "title": "Earned Courses"
+          },
+          "compulsory": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Compulsory",
+            "default": []
+          },
+          "source": {
+            "$ref": "#/components/schemas/AuditSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "required_credits",
+          "earned_credits",
+          "in_progress_credits",
+          "earned_courses",
+          "source"
+        ],
+        "title": "ElectiveAudit",
+        "description": "Counted in courses when `required_courses` is set (\"choose 3\"), otherwise in credits.\n`compulsory` lists the courses the choice also needs, such as a track's required courses."
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -1930,6 +2649,107 @@
         ],
         "title": "Faculty"
       },
+      "GpaAudit": {
+        "properties": {
+          "gpa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpa",
+            "examples": [
+              3.12
+            ]
+          },
+          "graded_credits": {
+            "type": "integer",
+            "title": "Graded Credits"
+          },
+          "minimum": {
+            "type": "number",
+            "title": "Minimum",
+            "default": 2.0
+          },
+          "meets_minimum": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meets Minimum"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AuditSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gpa",
+          "graded_credits",
+          "meets_minimum",
+          "source"
+        ],
+        "title": "GpaAudit",
+        "description": "`gpa` is empty until the record has a course with a letter grade."
+      },
+      "GraduationAudit": {
+        "properties": {
+          "program": {
+            "type": "string",
+            "title": "Program"
+          },
+          "curriculum_version": {
+            "type": "string",
+            "title": "Curriculum Version"
+          },
+          "record_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "self",
+                  "sample"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Source"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/RequirementAudit"
+            },
+            "type": "array",
+            "title": "Requirements"
+          },
+          "credits": {
+            "$ref": "#/components/schemas/CreditsAudit"
+          },
+          "gpa": {
+            "$ref": "#/components/schemas/GpaAudit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "program",
+          "curriculum_version",
+          "record_source",
+          "requirements",
+          "credits",
+          "gpa"
+        ],
+        "title": "GraduationAudit",
+        "description": "Computed from the saved record; nothing here is stored."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1965,6 +2785,79 @@
           "version"
         ],
         "title": "HealthResponse"
+      },
+      "Lecture": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Title"
+          },
+          "confirmed_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Code"
+          },
+          "credits": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Credits"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A+",
+                  "A",
+                  "A-",
+                  "B+",
+                  "B",
+                  "B-",
+                  "C+",
+                  "C",
+                  "C-",
+                  "D+",
+                  "D",
+                  "F",
+                  "P"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "W",
+                  "I",
+                  "IP"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title",
+          "credits"
+        ],
+        "title": "Lecture"
       },
       "LoginRequest": {
         "properties": {
@@ -2097,6 +2990,121 @@
         "title": "NewStudent",
         "description": "A new student account. The email must be a university address."
       },
+      "OnboardingCurriculum": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/Course"
+            },
+            "type": "array",
+            "title": "Courses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "courses"
+        ],
+        "title": "OnboardingCurriculum"
+      },
+      "PlanCourse": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "examples": [
+              "AIS 301"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          },
+          "requirement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requirement"
+          },
+          "elective": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elective"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title",
+          "credits"
+        ],
+        "title": "PlanCourse",
+        "description": "`code` is empty for a block of credits the catalog lists no course for. An elective is an\nexample: any course of the same `elective` choice works."
+      },
+      "PlanTerm": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "title": "Term",
+            "examples": [
+              "Spring 2027"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "current",
+              "planned"
+            ],
+            "title": "Status"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/PlanCourse"
+            },
+            "type": "array",
+            "title": "Courses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term",
+          "status",
+          "credits",
+          "courses"
+        ],
+        "title": "PlanTerm"
+      },
       "Profile": {
         "properties": {
           "email": {
@@ -2167,6 +3175,17 @@
               }
             ],
             "title": "Record Source"
+          },
+          "transcript_reminder_term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Reminder Term"
           }
         },
         "type": "object",
@@ -2287,6 +3306,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "A+",
                   "A",
                   "A-",
                   "B+",
@@ -2353,6 +3373,66 @@
           "expires_in_seconds"
         ],
         "title": "RequestCodeResponse"
+      },
+      "RequirementAudit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "in_progress",
+              "remaining",
+              "unresolved"
+            ],
+            "title": "Status"
+          },
+          "required_credits": {
+            "type": "integer",
+            "title": "Required Credits"
+          },
+          "earned_credits": {
+            "type": "integer",
+            "title": "Earned Credits"
+          },
+          "in_progress_credits": {
+            "type": "integer",
+            "title": "In Progress Credits"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCourse"
+            },
+            "type": "array",
+            "title": "Courses"
+          },
+          "electives": {
+            "items": {
+              "$ref": "#/components/schemas/ElectiveAudit"
+            },
+            "type": "array",
+            "title": "Electives",
+            "default": []
+          },
+          "source": {
+            "$ref": "#/components/schemas/AuditSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "required_credits",
+          "earned_credits",
+          "in_progress_credits",
+          "courses",
+          "source"
+        ],
+        "title": "RequirementAudit",
+        "description": "Credits earned and in progress against the group's minimum."
       },
       "ResetPasswordRequest": {
         "properties": {
@@ -2445,6 +3525,18 @@
               }
             ],
             "title": "Document Id"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^https://"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
           }
         },
         "type": "object",
@@ -2598,6 +3690,69 @@
         "title": "StudentRecordIn",
         "description": "The record from onboarding. `sample` marks a sample record instead of the student's own."
       },
+      "StudyPlan": {
+        "properties": {
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/PlanTerm"
+            },
+            "type": "array",
+            "title": "Terms"
+          },
+          "graduation_term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graduation Term",
+            "examples": [
+              "Spring 2028"
+            ]
+          },
+          "unscheduled": {
+            "items": {
+              "$ref": "#/components/schemas/PlanCourse"
+            },
+            "type": "array",
+            "title": "Unscheduled",
+            "default": []
+          },
+          "max_credits": {
+            "type": "integer",
+            "title": "Max Credits",
+            "description": "Most credits planned in a Fall or Spring term."
+          },
+          "summer_max_credits": {
+            "type": "integer",
+            "title": "Summer Max Credits"
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assumptions"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AuditSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terms",
+          "graduation_term",
+          "max_credits",
+          "summer_max_credits",
+          "assumptions",
+          "source"
+        ],
+        "title": "StudyPlan",
+        "description": "`graduation_term` is empty when some course cannot be placed (`unscheduled`), for example\nbecause a prerequisite is missing from the plan."
+      },
       "Suggestion": {
         "properties": {
           "kind": {
@@ -2642,6 +3797,129 @@
         ],
         "title": "Suggestion",
         "description": "`question` is set for kind `question`; `target` (an app path) for kind `action`."
+      },
+      "Transcript": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "pattern": "^(Fall|Spring|Summer) [0-9]{4}$",
+            "title": "Term"
+          },
+          "attempted_credits": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Attempted Credits"
+          },
+          "earned_credits": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Earned Credits"
+          },
+          "term_gpa": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Term Gpa"
+          },
+          "overall_gpa": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Overall Gpa"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/Lecture"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Courses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term",
+          "attempted_credits",
+          "earned_credits",
+          "term_gpa",
+          "overall_gpa",
+          "courses"
+        ],
+        "title": "Transcript"
+      },
+      "TranscriptPreview": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "pattern": "^(Fall|Spring|Summer) [0-9]{4}$",
+            "title": "Term"
+          },
+          "attempted_credits": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Attempted Credits"
+          },
+          "earned_credits": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Earned Credits"
+          },
+          "term_gpa": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Term Gpa"
+          },
+          "overall_gpa": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Overall Gpa"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/Lecture"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Courses"
+          },
+          "curriculum_id": {
+            "type": "integer",
+            "title": "Curriculum Id"
+          },
+          "curriculum_version": {
+            "type": "string",
+            "title": "Curriculum Version"
+          },
+          "unmatched_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unmatched Codes"
+          },
+          "suggestions": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/CourseSuggestion"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term",
+          "attempted_credits",
+          "earned_credits",
+          "term_gpa",
+          "overall_gpa",
+          "courses",
+          "curriculum_id",
+          "curriculum_version",
+          "unmatched_codes",
+          "suggestions"
+        ],
+        "title": "TranscriptPreview"
       },
       "ValidationError": {
         "properties": {
@@ -2717,6 +3995,107 @@
           "registration_token"
         ],
         "title": "VerifyCodeResponse"
+      },
+      "WhatIfChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "postpone",
+              "drop",
+              "add_summer"
+            ],
+            "title": "Kind"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "examples": [
+              "AIS 301"
+            ]
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(Fall|Spring|Summer) \\d{4}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term",
+            "examples": [
+              "Summer 2027"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "WhatIfChange",
+        "description": "`code` is needed for postpone and drop; `term` (a summer, like \"Summer 2027\") for\nadd_summer."
+      },
+      "WhatIfRequest": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfChange"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Changes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "title": "WhatIfRequest"
+      },
+      "WhatIfResult": {
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/StudyPlan"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/StudyPlan"
+          },
+          "graduation_change": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "earlier",
+                  "same",
+                  "later"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graduation Change"
+          }
+        },
+        "type": "object",
+        "required": [
+          "baseline",
+          "scenario",
+          "graduation_change"
+        ],
+        "title": "WhatIfResult",
+        "description": "`graduation_change` compares the two graduation terms; empty when either is unknown."
       }
     },
     "securitySchemes": {

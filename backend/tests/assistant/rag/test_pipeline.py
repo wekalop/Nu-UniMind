@@ -3,8 +3,13 @@ from types import SimpleNamespace
 import pytest
 
 from app.assistant.rag import pipeline
-from app.assistant.rag.prompt import build_card_prompt, build_prompt, system_prompt
-from app.assistant.rag.schemas import AnswerCard, CardCheck
+from app.assistant.rag.prompt import (
+    REWRITE_PROMPT,
+    build_card_prompt,
+    build_prompt,
+    system_prompt,
+)
+from app.assistant.rag.schemas import AnswerCard, CardCheck, Turn
 from app.assistant.vector.schemas import SearchResult
 from app.core.errors import AppError
 
@@ -92,6 +97,19 @@ def test_docs_searches_procedures(fake):
     pipeline.answer("How do I get a transcript?", "docs")
 
     assert store.calls[0][0] == "procedure"
+
+
+def test_docs_answer_returns_official_link_from_cited_guide(fake):
+    url = "https://forms.example.edu/petition"
+    result = passage(1, "Open the petition form and attach a PDF.").model_copy(
+        update={"kind": "procedure", "source_url": url}
+    )
+    fake([result], reply="Open the petition form and attach a PDF [1].")
+
+    response = pipeline.answer("How do I submit a petition?", "docs")
+
+    assert response.answer == "Open the petition form and attach a PDF [1]."
+    assert response.sources[0].source_url == url
 
 
 def test_answer_keeps_only_cited_sources_renumbered(fake):
@@ -401,3 +419,139 @@ def test_card_prompt_has_the_answer_and_passages():
     assert prompt.startswith("Student: AI student\n\nStudent question: Can I?")
     assert "Answer:\nYes [1]." in prompt
     assert prompt.endswith("[1] NU AI Bylaws 2019, page 10\nCSAI 201 needs CSCI 101.")
+
+
+# Academic search uses the student's own program and version, and the prompt says who they are.
+def test_academic_uses_the_student_context(fake):
+    store, prompts = fake(PASSAGES)
+    student = pipeline.StudentContext(
+        scope={"program": "bsc-cs", "curriculum_version": "2023"},
+        description="BSc CS student, 2023 curriculum. Courses: CSCI 101 (A, Fall 2023)",
+        has_record=True,
+    )
+
+    pipeline.answer("Can I take CSAI 201?", "academic", student)
+
+    assert store.calls[0][2] == {"program": "bsc-cs", "curriculum_version": "2023"}
+    assert prompts[0].startswith(f"Student: {student.description}")
+
+
+# With a record, a check can be met or missing; without one it stays pending.
+@pytest.mark.parametrize(("has_record", "status"), [(True, "met"), (False, "pending")])
+def test_check_status_depends_on_the_record(fake, has_record, status):
+    fake(PASSAGES, answer_card=card())
+    student = pipeline.NO_RECORD.model_copy(update={"has_record": has_record})
+
+    response = pipeline.answer("Can I take CSAI 201?", "academic", student)
+
+    assert response.structured.checks[0].status == status
+
+
+HISTORY = [
+    Turn(role="user", content="Can I take AIS 301 Machine Learning?"),
+    Turn(role="assistant", content="Yes, AIS 301 needs CSAI 201 [1]."),
+]
+FOLLOW_UP = "What about its credit hours?"
+REWRITTEN = "What are the credit hours of AIS 301 Machine Learning?"
+
+
+# The fake LLM, answering the rewrite call with `rewritten` and every other call with `reply`.
+@pytest.fixture
+def rewriter(fake, monkeypatch):
+    # Install the fakes and return the store and the rewrite prompts the LLM was sent.
+    def install(rewritten=REWRITTEN, reply="Three credit hours [1]."):
+        store, prompts = fake(PASSAGES)
+        rewrites = []
+
+        # The rewrite call returns `rewritten` (or raises it); the answer call returns `reply`.
+        def generate(system, prompt):
+            if system != REWRITE_PROMPT:
+                prompts.append(prompt)
+                return reply
+            rewrites.append(prompt)
+            if isinstance(rewritten, Exception):
+                raise rewritten
+            return rewritten
+
+        monkeypatch.setattr(pipeline.llm, "generate", generate)
+        return store, prompts, rewrites
+
+    return install
+
+
+def test_follow_up_is_rewritten_before_the_search(rewriter):
+    store, prompts, rewrites = rewriter()
+
+    pipeline.answer(FOLLOW_UP, "academic", history=HISTORY)
+
+    assert store.calls[0][1] == REWRITTEN
+    assert rewrites[0].startswith("Recent conversation:\nStudent: Can I take AIS 301")
+    assert rewrites[0].endswith(f"Follow-up question: {FOLLOW_UP}")
+    assert f"Student question: {FOLLOW_UP}\nMeaning: {REWRITTEN}" in prompts[0]
+
+
+def test_first_question_of_a_chat_is_not_rewritten(rewriter):
+    store, prompts, rewrites = rewriter()
+
+    pipeline.answer("Can I take AIS 301?", "academic")
+
+    assert rewrites == []
+    assert store.calls[0][1] == "Can I take AIS 301?"
+    assert "Recent conversation" not in prompts[0]
+
+
+def test_standalone_question_keeps_its_words(rewriter):
+    question = "How many credits is CSCI 101?"
+    store, prompts, _ = rewriter(rewritten=question)
+
+    pipeline.answer(question, "academic", history=HISTORY)
+
+    assert store.calls[0][1] == question
+    assert "Meaning:" not in prompts[0]
+
+
+@pytest.mark.parametrize("rewritten", [RuntimeError("quota exceeded"), "  "])
+def test_failed_rewrite_uses_the_original_question(rewriter, rewritten):
+    store, _, _ = rewriter(rewritten=rewritten)
+
+    response = pipeline.answer(FOLLOW_UP, "academic", history=HISTORY)
+
+    assert store.calls[0][1] == FOLLOW_UP
+    assert response.answer == "Three credit hours [1]."
+
+
+def test_answer_prompt_has_the_recent_conversation_before_the_passages():
+    prompt = build_prompt(FOLLOW_UP, PASSAGES, history=HISTORY, standalone=REWRITTEN)
+
+    recent = prompt.index("Recent conversation:")
+    assert recent < prompt.index("Passages:")
+    assert "Assistant: Yes, AIS 301 needs CSAI 201 [1]." in prompt
+    assert "never cite or repeat a fact from the conversation" in system_prompt("academic")
+
+
+def test_long_earlier_answers_are_cut_in_the_prompt():
+    long = [Turn(role="assistant", content="word " * 400)]
+
+    prompt = build_prompt("And then?", PASSAGES, history=long)
+
+    line = next(line for line in prompt.splitlines() if line.startswith("Assistant:"))
+    assert line.endswith("…")
+    assert len(line) < 620
+
+
+def test_streamed_follow_up_searches_the_rewritten_question(rewriter, monkeypatch):
+    store, _, _ = rewriter()
+    streamed = []
+
+    # Remember the prompt and stream a short cited answer.
+    def chunks(system, prompt):
+        streamed.append(prompt)
+        yield "Three credit hours [1]."
+
+    monkeypatch.setattr(pipeline.llm, "stream", chunks)
+
+    result = list(pipeline.stream(FOLLOW_UP, "docs", history=HISTORY))
+
+    assert store.calls[0][:2] == ("procedure", REWRITTEN)
+    assert "Recent conversation:" in streamed[0]
+    assert result[-1].answer == "Three credit hours [1]."

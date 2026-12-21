@@ -8,7 +8,7 @@ import re
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
-from app.auth.service import create_access_token
+from tests.conversations.conftest import history  # noqa: F401  (fixture)
 
 # Routes anyone may call without signing in.
 PUBLIC_ROUTES = {
@@ -65,10 +65,8 @@ def test_no_endpoint_takes_a_student_id_from_the_request(client: TestClient) -> 
 
 
 # Student A's token cannot open student B's conversation; it looks like it does not exist.
-def test_a_student_cannot_open_another_students_conversation(client: TestClient) -> None:
-    owner = {"Authorization": f"Bearer {create_access_token('STU-002')}"}
-    other = {"Authorization": f"Bearer {create_access_token('STU-001')}"}
-    conversation_id = client.get("/conversations", headers=owner).json()["conversations"][0]["id"]
+def test_a_student_cannot_open_another_students_conversation(history) -> None:  # noqa: F811
+    url = f"/conversations/{history.ids['theirs']}"
 
-    assert client.get(f"/conversations/{conversation_id}", headers=owner).status_code == 200
-    assert client.get(f"/conversations/{conversation_id}", headers=other).status_code == 404
+    assert history.client.get(url, headers=history.other).status_code == 200
+    assert history.client.get(url, headers=history.student).status_code == 404

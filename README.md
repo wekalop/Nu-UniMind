@@ -83,6 +83,11 @@ docker compose up --build
 All settings live in the root `.env`, which Docker Compose reads. The backend has no `.env` of
 its own: it always runs in its container, which applies the database migrations on startup.
 
+Transcript reminders appear in chat starting on 6 February for the previous year's Fall term,
+1 July for Spring, and 1 September for Summer, in Cairo time. Summer requires a recorded
+enrollment. The reminder clears once the student's report is saved. The upload flow and
+storage come from KAN-76.
+
 If `localhost` does not load on your machine, use `127.0.0.1` in the URLs above and set
 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` in `.env`.
 

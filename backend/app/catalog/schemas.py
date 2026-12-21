@@ -28,3 +28,8 @@ class Course(BaseModel):
     credits: int
     requirement: str | None = None
     prerequisites: list[str] = []
+
+
+class OnboardingCurriculum(BaseModel):
+    version: str
+    courses: list[Course]

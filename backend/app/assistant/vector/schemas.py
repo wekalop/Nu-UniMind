@@ -17,6 +17,7 @@ class DocumentMetadata(BaseModel):
     version: str = Field(min_length=1)
     effective_date: date | None = None
     source_file: str = Field(min_length=1)
+    source_url: str | None = Field(default=None, pattern=r"^https://")
     header_patterns: list[str] = Field(default_factory=list, exclude=True)
     section_pattern: str | None = Field(default=None, exclude=True)
     section_start_pattern: str | None = Field(default=None, exclude=True)

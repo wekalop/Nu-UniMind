@@ -5,7 +5,7 @@ Plain Python, no FastAPI imports, callable from tests and other modules.
 
 import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from functools import lru_cache
 
 from app.assistant.chat.schemas import (
@@ -18,24 +18,25 @@ from app.assistant.chat.schemas import (
 )
 from app.assistant.rag import llm
 from app.assistant.rag.prompt import (
+    REWRITE_PROMPT,
     build_card_prompt,
     build_prompt,
+    build_rewrite_prompt,
     card_system_prompt,
     system_prompt,
 )
-from app.assistant.rag.schemas import AnswerCard
+from app.assistant.rag.schemas import AnswerCard, StudentContext, Turn
 from app.assistant.vector.schemas import SearchResult
 from app.assistant.vector.service import VectorStore
 from app.core.errors import AppError
 
 logger = logging.getLogger(__name__)
 
-# Demo: the student record is skipped, so every student gets the AI 2019 bylaws.
-# Later this comes from getStudentData (the student's program and curriculum version).
+# A student with no saved record (or a program without bylaws yet) gets the AI 2019 bylaws,
+# the only ones loaded, and no condition can be shown as met or missing.
 DEMO_SCOPE = {"program": "bsc-ai", "curriculum_version": "2019"}
 DEMO_STUDENT = "BSc Artificial Intelligence student, 2019 curriculum (no course record yet)"
-# The demo student has no courses, so no condition can be shown as met or missing yet.
-KNOWS_RECORD = False
+NO_RECORD = StudentContext(scope=DEMO_SCOPE, description=DEMO_STUDENT, has_record=False)
 MAX_CHECKS = 5
 MAX_SUGGESTIONS = 3
 PASSAGE_LIMIT = 6
@@ -56,10 +57,10 @@ def get_vector_store() -> VectorStore:
 
 
 # Academic mode searches the bylaws for the student's program; docs mode searches procedures.
-def _search(question: str, mode: Mode) -> list[SearchResult]:
+def _search(question: str, mode: Mode, student: StudentContext) -> list[SearchResult]:
     try:
         if mode == "academic":
-            return get_vector_store().search("bylaw", question, DEMO_SCOPE, limit=PASSAGE_LIMIT)
+            return get_vector_store().search("bylaw", question, student.scope, limit=PASSAGE_LIMIT)
         return get_vector_store().search("procedure", question, limit=PASSAGE_LIMIT)
     except Exception as error:
         logger.exception("Vector DB search failed")
@@ -70,10 +71,33 @@ def _search(question: str, mode: Mode) -> list[SearchResult]:
         ) from error
 
 
-# The message for the LLM; Academic mode also says who the student is.
-def _prompt(question: str, mode: Mode, passages: list[SearchResult]) -> str:
-    student = DEMO_STUDENT if mode == "academic" else None
-    return build_prompt(question, passages, student)
+# The question as it reads without the conversation, for the search: "What about its credit
+# hours?" becomes "What are the credit hours of AIS 301 Machine Learning?". The first question of
+# a chat skips this, and a failed rewrite falls back to the student's own words.
+def _standalone(question: str, history: Sequence[Turn]) -> str:
+    if not history:
+        return question
+    try:
+        rewritten = llm.generate(REWRITE_PROMPT, build_rewrite_prompt(question, history))
+    except Exception:
+        logger.warning("Question rewrite failed; using the original question", exc_info=True)
+        return question
+    lines = rewritten.strip().splitlines()
+    return lines[0].strip().strip('"') if lines and lines[0].strip() else question
+
+
+# The message for the LLM; Academic mode also says who the student is, and a follow-up carries
+# the recent conversation and its rewritten form.
+def _prompt(
+    question: str,
+    mode: Mode,
+    passages: list[SearchResult],
+    student: StudentContext,
+    history: Sequence[Turn] = (),
+    standalone: str | None = None,
+) -> str:
+    about = student.description if mode == "academic" else None
+    return build_prompt(question, passages, about, history, standalone)
 
 
 # A short, readable excerpt for a source card: the PDF's line wraps joined into spaces,
@@ -94,9 +118,9 @@ def _not_found(mode: Mode) -> ChatResponse:
 
 
 # Ask the LLM, turning any provider failure into a clear 503.
-def _ask_llm(question: str, mode: Mode, passages: list[SearchResult]) -> str:
+def _ask_llm(mode: Mode, prompt: str) -> str:
     try:
-        return llm.generate(system_prompt(mode), _prompt(question, mode, passages))
+        return llm.generate(system_prompt(mode), prompt)
     except Exception as error:
         logger.exception("LLM call failed")
         raise AppError(
@@ -128,6 +152,7 @@ def _cite(text: str, passages: list[SearchResult]) -> tuple[ChatResponse, list[S
             version=passages[old - 1].version,
             excerpt=_excerpt(passages[old - 1].text),
             document_id=passages[old - 1].document_id,
+            source_url=passages[old - 1].source_url,
         )
         for old in order
     ]
@@ -138,14 +163,14 @@ def _cite(text: str, passages: list[SearchResult]) -> tuple[ChatResponse, list[S
 # Turn the LLM's card into the response fields: keep only source numbers that exist, cap the
 # lists, and leave Docs answers and non-decisions without a card.
 def _apply_card(
-    question: str, mode: Mode, response: ChatResponse, card: AnswerCard
+    question: str, mode: Mode, response: ChatResponse, card: AnswerCard, knows_record: bool
 ) -> ChatResponse:
     count = len(response.sources)
     structured = None
     if mode == "academic" and card.verdict != "none":
         checks = [
             Check(
-                status=check.status if KNOWS_RECORD else "pending",
+                status=check.status if knows_record else "pending",
                 text=check.text.strip(),
                 sources=sorted({n for n in check.sources if 1 <= n <= count}),
             )
@@ -173,43 +198,65 @@ def _apply_card(
 
 # Cite the answer, then ask the LLM for its card and follow-up questions. The card is extra:
 # if that call fails, the answer is still returned, just without it.
-def _finish(question: str, mode: Mode, text: str, passages: list[SearchResult]) -> ChatResponse:
+def _finish(
+    question: str,
+    mode: Mode,
+    text: str,
+    passages: list[SearchResult],
+    student: StudentContext,
+) -> ChatResponse:
     response, cited = _cite(text, passages)
     if not cited:
         return response
-    student = DEMO_STUDENT if mode == "academic" else None
+    about = student.description if mode == "academic" else None
     try:
         card = llm.generate_json(
             card_system_prompt(mode),
-            build_card_prompt(question, response.answer, cited, student),
+            build_card_prompt(question, response.answer, cited, about),
             AnswerCard,
         )
     except Exception:
         logger.warning("Answer card failed; returning the answer without it", exc_info=True)
         return response
-    return _apply_card(question, mode, response, card)
+    return _apply_card(question, mode, response, card, student.has_record)
 
 
 # The whole flow: search the documents for this mode, ask the LLM, return the answer and sources.
-def answer(question: str, mode: Mode) -> ChatResponse:
-    passages = _search(question, mode)
+# `student` says who is asking in Academic mode; Docs mode ignores it. `history` holds the
+# recent messages when the student continues a conversation.
+def answer(
+    question: str,
+    mode: Mode,
+    student: StudentContext = NO_RECORD,
+    history: Sequence[Turn] = (),
+) -> ChatResponse:
+    standalone = _standalone(question, history)
+    passages = _search(standalone, mode, student)
     if not passages:
         return _not_found(mode)
-    text = _ask_llm(question, mode, passages)
+    prompt = _prompt(question, mode, passages, student, history, standalone)
+    text = _ask_llm(mode, prompt)
     if not text:
         return _not_found(mode)
-    return _finish(question, mode, text, passages)
+    return _finish(standalone, mode, text, passages, student)
 
 
 # The same flow, yielding the answer text as it is written and the full response last.
-def stream(question: str, mode: Mode) -> Iterator[str | ChatResponse]:
-    passages = _search(question, mode)
+def stream(
+    question: str,
+    mode: Mode,
+    student: StudentContext = NO_RECORD,
+    history: Sequence[Turn] = (),
+) -> Iterator[str | ChatResponse]:
+    standalone = _standalone(question, history)
+    passages = _search(standalone, mode, student)
     if not passages:
         yield _not_found(mode)
         return
     parts: list[str] = []
     try:
-        for text in llm.stream(system_prompt(mode), _prompt(question, mode, passages)):
+        prompt = _prompt(question, mode, passages, student, history, standalone)
+        for text in llm.stream(system_prompt(mode), prompt):
             parts.append(text)
             yield text
     except Exception as error:
@@ -220,4 +267,4 @@ def stream(question: str, mode: Mode) -> Iterator[str | ChatResponse]:
             status_code=503,
         ) from error
     text = "".join(parts).strip()
-    yield _finish(question, mode, text, passages) if text else _not_found(mode)
+    yield _finish(standalone, mode, text, passages, student) if text else _not_found(mode)

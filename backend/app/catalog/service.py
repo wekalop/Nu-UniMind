@@ -7,8 +7,37 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.catalog.schemas import Course, Faculty, Program
-from app.core.errors import NotFoundError
+from app.core.errors import AppError, NotFoundError, UnauthorizedError
 from app.db import models
+
+OLDER_CURRICULA = {
+    "BSc Artificial Intelligence": "2019",
+    "BSc Biomedical Informatics": "2018",
+    "BSc Computer Science": "2017",
+}
+
+
+def cohort_curriculum(program_name: str, student_no: str | None) -> str | None:
+    prefix = (student_no or "")[:2]
+    if program_name not in OLDER_CURRICULA or len(prefix) != 2 or not prefix.isdecimal():
+        return None
+    return OLDER_CURRICULA[program_name] if int(prefix) <= 24 else "22-23"
+
+
+def onboarding_curriculum(db: Session, student_id: int, program_id: int) -> models.Curriculum:
+    student = db.get(models.Student, student_id)
+    if student is None or student.credentials is None:
+        raise UnauthorizedError("Missing or invalid token")
+    program = db.get(models.Program, program_id)
+    if program is None:
+        raise NotFoundError("Program not found")
+    version = cohort_curriculum(program.name, student.student_no)
+    if version is None:
+        raise AppError(
+            "A supported major and a NU student ID are required to determine your curriculum.",
+            status_code=422,
+        )
+    return get_curriculum(db, program.id, version)
 
 
 # Every faculty, sorted by name.
@@ -60,7 +89,7 @@ def get_curriculum(db: Session, program_id: int, version: str) -> models.Curricu
 def list_courses(db: Session, program_id: int, version: str) -> list[Course]:
     curriculum = get_curriculum(db, program_id, version)
     rows = db.execute(
-        select(models.Course, models.Requirement.name)
+        select(models.Course, models.Requirement.name, models.CurriculumCourse.credits)
         .join(models.CurriculumCourse, models.CurriculumCourse.course_id == models.Course.id)
         .outerjoin(
             models.Requirement, models.Requirement.id == models.CurriculumCourse.requirement_id
@@ -73,7 +102,10 @@ def list_courses(db: Session, program_id: int, version: str) -> list[Course]:
     for course_id, code in db.execute(
         select(models.CoursePrerequisite.course_id, prerequisite.c.code)
         .join(prerequisite, prerequisite.c.id == models.CoursePrerequisite.prerequisite_id)
-        .where(models.CoursePrerequisite.course_id.in_([course.id for course, _ in rows]))
+        .where(
+            models.CoursePrerequisite.course_id.in_([course.id for course, _, _ in rows]),
+            models.CoursePrerequisite.curriculum_id == curriculum.id,
+        )
         .order_by(prerequisite.c.code)
     ):
         needs.setdefault(course_id, []).append(code)
@@ -81,9 +113,9 @@ def list_courses(db: Session, program_id: int, version: str) -> list[Course]:
         Course(
             code=course.code,
             title=course.title,
-            credits=course.credits,
+            credits=credits,
             requirement=requirement,
             prerequisites=needs.get(course.id, []),
         )
-        for course, requirement in rows
+        for course, requirement, credits in rows
     ]

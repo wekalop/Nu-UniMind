@@ -66,18 +66,28 @@ def catalog(db):
     core = models.Requirement(curriculum_id=curriculum.id, name="Core", min_credits=6)
     extra = models.Requirement(curriculum_id=curriculum.id, name="Extra", min_credits=0)
     courses = [
-        models.Course(code="TST 101", title="Testing I", credits=3),
-        models.Course(code="TST 102", title="Testing II", credits=3),
-        models.Course(code="TST 001", title="Testing Lab", credits=0),
+        models.Course(code="TST 101", title="Testing I"),
+        models.Course(code="TST 102", title="Testing II"),
+        models.Course(code="TST 001", title="Testing Lab"),
     ]
     db.add_all([core, extra, *courses])
     db.flush()
-    for course, group in zip(courses, [core, core, extra], strict=True):
+    for course, group, credits in zip(courses, [core, core, extra], [3, 3, 0], strict=True):
         db.add(
             models.CurriculumCourse(
-                curriculum_id=curriculum.id, course_id=course.id, requirement_id=group.id
+                curriculum_id=curriculum.id,
+                course_id=course.id,
+                requirement_id=group.id,
+                credits=credits,
             )
         )
-    db.add(models.CoursePrerequisite(course_id=courses[1].id, prerequisite_id=courses[0].id))
+    db.flush()
+    db.add(
+        models.CoursePrerequisite(
+            curriculum_id=curriculum.id,
+            course_id=courses[1].id,
+            prerequisite_id=courses[0].id,
+        )
+    )
     db.commit()
     return {"faculty": faculty, "program": program, "curriculum": curriculum}

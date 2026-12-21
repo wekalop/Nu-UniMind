@@ -100,6 +100,21 @@
   border-bottom: 1px solid var(--line);
 }
 
+.transcriptReminder {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 8px clamp(16px, 4vw, 32px);
+  background: var(--sky-tint);
+  color: var(--navy);
+  font-size: 13px;
+}
+
+.transcriptReminder a {
+  font-weight: 600;
+}
+
 .chatWorkspace {
   display: flex;
   flex: 1;
@@ -132,16 +147,6 @@
   padding: 24px;
   color: var(--muted);
   font-size: 14px;
-}
-
-.historyNotice {
-  margin: 0 0 12px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--sky-tint);
-  color: var(--status-progress-fg);
-  font-size: 13px;
-  line-height: 1.5;
 }
 
 .error {
@@ -219,7 +224,6 @@
     cursor: pointer;
   }
 
-  .historyNotice,
   .error {
     margin-bottom: 8px;
     padding: 8px 10px;

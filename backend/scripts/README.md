@@ -6,6 +6,7 @@ One-off commands run from the `backend/` folder, for example:
 python -m scripts.ingest        # parse, tag, chunk and embed sources into the Vector DB (Farha)
 python -m scripts.seed          # extract the AI 2019 bylaw and load its catalog into PostgreSQL
 python -m scripts.seed_samples  # load the three sample students from data/synthetic into PostgreSQL (Marwa)
+python -m scripts.seed_real_records --file <records.json>  # load self-entered records (Marwa)
 ```
 
 `scripts.seed` inserts what the database is missing, so it is safe to run more than once.
@@ -22,6 +23,47 @@ first so the curriculum and courses exist.
 ```bash
 python -m scripts.seed_samples --dry-run
 python -m scripts.seed_samples
+```
+
+## Load self-entered student records
+
+`scripts.seed_real_records` loads real, self-entered records supplied in a JSON file. No real
+student data is committed to the repository. Run `scripts.seed` first so the program, curriculum
+and course codes exist. The file describes one program/curriculum and a list of students:
+
+```json
+{
+  "program": {"name": "BSc Computer Science"},
+  "curriculum": {"version": "2017"},
+  "students": [
+    {
+      "student_no": "221002446",
+      "name": "Student Name",
+      "record_source": "self",
+      "enrollments": [
+        {"code": "CSCI 101", "term": "Fall 2024", "status": "completed", "grade": "A", "credits": 3}
+      ],
+      "term_history": [
+        {
+          "term": "Fall 2024",
+          "attempted_credits": 3,
+          "earned_credits": 3,
+          "term_gpa": 4.0,
+          "overall_gpa": 4.0
+        }
+      ]
+    }
+  ]
+}
+```
+
+`credits` is optional and records credits printed on the transcript; required hours stay in the
+catalog. `term_history` is optional. Students are matched on `student_no`, existing students are
+never overwritten, and completed courses need a grade. Run it from `backend/`:
+
+```bash
+python -m scripts.seed_real_records --file ../path/to/records.json --dry-run
+python -m scripts.seed_real_records --file ../path/to/records.json
 ```
 
 Scripts reuse `app.core.config` and `app.db.session`; they never read environment variables directly.

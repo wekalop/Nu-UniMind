@@ -41,6 +41,18 @@ type ActiveConversation = {
   mode: ConversationMode;
 };
 
+type RetryAction =
+  | { kind: "open"; conversationId: number }
+  | { kind: "send"; question: string };
+
+type ChatError = {
+  message: string;
+  retry?: RetryAction;
+};
+
+const CONNECTION_ERROR =
+  "Unable to connect to UniMind. Please check your internet connection and try again.";
+
 function subscribe(callback: () => void) {
   window.addEventListener("storage", callback);
   window.addEventListener(
@@ -77,7 +89,7 @@ export default function ChatPage() {
   // Bumped after each saved answer so the history list reloads.
   const [historyVersion, setHistoryVersion] = useState(0);
 
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ChatError | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileError, setProfileError] = useState(false);
 
@@ -156,7 +168,7 @@ export default function ChatPage() {
     setActiveConversation(null);
     setConversationId(null);
     setMessages([]);
-    setError("");
+    setError(null);
   }
 
   function handleAssistantChange(nextMode: ChatMode) {
@@ -184,7 +196,7 @@ export default function ChatPage() {
     requestInProgress.current = false;
 
     setIsSending(false);
-    setError("");
+    setError(null);
     setIsLoadingConversation(true);
     setConversationId(null);
 
@@ -218,31 +230,50 @@ export default function ChatPage() {
     } catch (error: unknown) {
       if (controller.signal.aborted) return;
 
+      const retry: RetryAction = {
+        kind: "open",
+        conversationId,
+      };
+
       if (error instanceof ApiError) {
         if (error.status === 401) {
           return;
         }
 
         if (error.status === 404) {
-          setError(
-            "This conversation could not be found. It may have been deleted.",
-          );
+          setError({
+            message:
+              "This conversation could not be found. It may have been deleted.",
+          });
 
           return;
         }
-      }
 
-      if (error instanceof TypeError) {
-        setError(
-          "Unable to connect to UniMind. Please check your internet connection and try again.",
-        );
+        setError({
+          message:
+            error.status >= 500
+              ? "Unable to open this conversation because the server had a problem. Please try again."
+              : "Unable to open this conversation. Please try again.",
+          retry,
+        });
 
         return;
       }
 
-      setError(
-        "Unable to open this conversation. Please try again.",
-      );
+      if (error instanceof TypeError) {
+        setError({
+          message: CONNECTION_ERROR,
+          retry,
+        });
+
+        return;
+      }
+
+      setError({
+        message:
+          "Unable to open this conversation. Please try again.",
+        retry,
+      });
     } finally {
       if (historyRequest.current === controller) {
         historyRequest.current = null;
@@ -281,7 +312,7 @@ export default function ChatPage() {
     requestInProgress.current = true;
 
     setIsSending(true);
-    setError("");
+    setError(null);
 
     const userMessage: ChatMessage = {
       id: crypto.randomUUID(),
@@ -382,35 +413,67 @@ export default function ChatPage() {
 
       setMessages((previous) =>
         previous.filter(
-          (item) => item.id !== assistantId,
+          (item) =>
+            item.id !== assistantId &&
+            item.id !== userMessage.id,
         ),
       );
+
+      const retry: RetryAction = {
+        kind: "send",
+        question: trimmedQuestion,
+      };
 
       if (error instanceof ApiError) {
         if (error.status === 401) {
           return;
         }
 
-        if (error.status === 503) {
-          setError(
-            "The assistant is temporarily unavailable. Please try again later.",
-          );
+        if (error.status === 404) {
+          setConversationId(null);
+          setError({
+            message:
+              "This conversation could not be found. It may have been deleted. Try again to start a new chat.",
+            retry,
+          });
 
           return;
         }
-      }
 
-      if (error instanceof TypeError) {
-        setError(
-          "Unable to connect to UniMind. Please check your internet connection and try again.",
-        );
+        if (error.status === 503) {
+          setError({
+            message:
+              "The assistant is temporarily unavailable. Please try again later.",
+            retry,
+          });
+
+          return;
+        }
+
+        setError({
+          message:
+            error.status >= 500
+              ? "The assistant could not answer because the server had a problem. Please try again."
+              : "Unable to send your message. Please try again.",
+          retry,
+        });
 
         return;
       }
 
-      setError(
-        "Unable to send your message. Please try again.",
-      );
+      if (error instanceof TypeError) {
+        setError({
+          message: CONNECTION_ERROR,
+          retry,
+        });
+
+        return;
+      }
+
+      setError({
+        message: "Unable to send your message. Please try again.",
+        retry,
+      });
     } finally {
       if (activeRequest.current === controller) {
         activeRequest.current = null;
@@ -418,6 +481,16 @@ export default function ChatPage() {
 
         setIsSending(false);
       }
+    }
+  }
+
+  function handleRetry() {
+    if (!error?.retry) return;
+
+    if (error.retry.kind === "open") {
+      handleOpenConversation(error.retry.conversationId);
+    } else {
+      handleSend(error.retry.question);
     }
   }
 
@@ -535,12 +608,25 @@ export default function ChatPage() {
 
             <div className={styles.composerArea}>
               {error && (
-                <p
+                <div
                   className={styles.error}
                   role="alert"
                 >
-                  {error}
-                </p>
+                  <p>{error.message}</p>
+
+                  {error.retry && (
+                    <button
+                      type="button"
+                      className={styles.retry}
+                      onClick={handleRetry}
+                      disabled={
+                        isSending || isLoadingConversation
+                      }
+                    >
+                      Try again
+                    </button>
+                  )}
+                </div>
               )}
 
               <ChatInput

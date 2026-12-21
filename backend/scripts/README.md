@@ -41,25 +41,15 @@ and course codes exist. The file describes one program/curriculum and a list of 
       "name": "Student Name",
       "record_source": "self",
       "enrollments": [
-        {"code": "CSCI 101", "term": "Fall 2024", "status": "completed", "grade": "A", "credits": 3}
-      ],
-      "term_history": [
-        {
-          "term": "Fall 2024",
-          "attempted_credits": 3,
-          "earned_credits": 3,
-          "term_gpa": 4.0,
-          "overall_gpa": 4.0
-        }
+        {"code": "CSCI 101", "term": "Fall 2024", "status": "completed", "grade": "A"}
       ]
     }
   ]
 }
 ```
 
-`credits` is optional and records credits printed on the transcript; required hours stay in the
-catalog. `term_history` is optional. Students are matched on `student_no`, existing students are
-never overwritten, and completed courses need a grade. Run it from `backend/`:
+Students are matched on `student_no`, existing students are never overwritten, and completed
+courses need a grade. Run it from `backend/`:
 
 ```bash
 python -m scripts.seed_real_records --file ../path/to/records.json --dry-run

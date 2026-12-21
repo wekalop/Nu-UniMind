@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import math
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +28,6 @@ from app.db.models import (
     Enrollment,
     Program,
     Student,
-    TranscriptTerm,
 )
 from app.db.session import get_sessionmaker
 
@@ -55,24 +53,6 @@ def _required_text(value: Any, field: str) -> str:
     if not text:
         raise ValueError(f"{field} is required.")
     return text
-
-
-def _optional_number(value: Any, field: str) -> float | None:
-    if value is None:
-        return None
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{field} must be a non-negative number.")
-    number = float(value)
-    if not math.isfinite(number) or number < 0:
-        raise ValueError(f"{field} must be a non-negative number.")
-    return number
-
-
-def _required_number(value: Any, field: str) -> float:
-    number = _optional_number(value, field)
-    if number is None:
-        raise ValueError(f"{field} is required.")
-    return number
 
 
 # Check the file before touching the database. The returned records are normalised copies, so
@@ -140,40 +120,6 @@ def validate_real_records(data: dict[str, Any]) -> list[dict[str, Any]]:
                     "term": term,
                     "status": status,
                     "grade": grade.strip() if grade else None,
-                    "credits": _optional_number(
-                        item.get("credits"), f"{student_no!r} credits for {code!r}"
-                    ),
-                }
-            )
-
-        raw_history = record.get("term_history", [])
-        if not isinstance(raw_history, list):
-            raise ValueError(f"{student_no!r} term_history must be a list.")
-
-        term_history: list[dict[str, Any]] = []
-        seen_terms: set[str] = set()
-        for report in raw_history:
-            if not isinstance(report, dict):
-                raise ValueError(f"{student_no!r} has a term report that is not an object.")
-            term = _required_text(report.get("term"), f"{student_no!r} term report name")
-            if term in seen_terms:
-                raise ValueError(f"{student_no!r} repeats term {term!r}.")
-            seen_terms.add(term)
-            term_history.append(
-                {
-                    "term": term,
-                    "attempted_credits": _required_number(
-                        report.get("attempted_credits"), f"{student_no!r} attempted_credits"
-                    ),
-                    "earned_credits": _required_number(
-                        report.get("earned_credits"), f"{student_no!r} earned_credits"
-                    ),
-                    "term_gpa": _required_number(
-                        report.get("term_gpa"), f"{student_no!r} term_gpa"
-                    ),
-                    "overall_gpa": _required_number(
-                        report.get("overall_gpa"), f"{student_no!r} overall_gpa"
-                    ),
                 }
             )
 
@@ -183,7 +129,6 @@ def validate_real_records(data: dict[str, Any]) -> list[dict[str, Any]]:
                 "name": name,
                 "record_source": "self",
                 "enrollments": enrollments,
-                "term_history": term_history,
             }
         )
 
@@ -221,10 +166,10 @@ def resolve_course(session: Session, curriculum: Curriculum, code: str) -> Cours
 # so this loader never overwrites their record.
 def ensure_student(
     session: Session, curriculum: Curriculum, record: dict[str, Any]
-) -> tuple[bool, int, int]:
+) -> tuple[bool, int]:
     student_no = record["student_no"]
     if session.scalar(select(Student).where(Student.student_no == student_no)) is not None:
-        return False, 0, 0
+        return False, 0
 
     student = Student(
         student_no=student_no,
@@ -233,7 +178,7 @@ def ensure_student(
         record_source="self",
     )
     session.add(student)
-    session.flush()  # gives student.id for the dependent rows
+    session.flush()  # gives student.id for the enrollment rows
 
     for item in record["enrollments"]:
         course = resolve_course(session, curriculum, item["code"])
@@ -244,28 +189,23 @@ def ensure_student(
                 term=item["term"],
                 grade=item["grade"],
                 status=item["status"],
-                reported_credits=item["credits"],
             )
         )
 
-    for report in record["term_history"]:
-        session.add(TranscriptTerm(student_id=student.id, **report))
-
-    return True, len(record["enrollments"]), len(record["term_history"])
+    return True, len(record["enrollments"])
 
 
 # Kept separate from the CLI so a test can pass the database fixture directly.
 def seed_records(session: Session, data: dict[str, Any], *, dry_run: bool) -> dict[str, int]:
     students = validate_real_records(data)
     curriculum = resolve_curriculum(session, data)
-    summary = {"students": 0, "enrollments": 0, "term_history": 0}
+    summary = {"students": 0, "enrollments": 0}
 
     for record in students:
-        created, enrollment_count, term_count = ensure_student(session, curriculum, record)
+        created, enrollment_count = ensure_student(session, curriculum, record)
         if created:
             summary["students"] += 1
             summary["enrollments"] += enrollment_count
-            summary["term_history"] += term_count
 
     if dry_run:
         session.rollback()

@@ -11,7 +11,7 @@ import copy
 import pytest
 from sqlalchemy import func, select
 
-from app.db.models import Course, Enrollment, Student, TranscriptTerm
+from app.db.models import Course, Enrollment, Student
 from scripts.seed_real_records import seed_records, validate_real_records
 
 
@@ -31,7 +31,6 @@ def _record_file() -> dict:
                         "term": "Fall 2024",
                         "status": "completed",
                         "grade": "A",
-                        "credits": 3,
                     },
                     {
                         "code": "TST 102",
@@ -39,15 +38,6 @@ def _record_file() -> dict:
                         "status": "in_progress",
                         "grade": None,
                     },
-                ],
-                "term_history": [
-                    {
-                        "term": "Fall 2024",
-                        "attempted_credits": 3,
-                        "earned_credits": 3,
-                        "term_gpa": 4.0,
-                        "overall_gpa": 4.0,
-                    }
                 ],
             }
         ],
@@ -59,7 +49,7 @@ def test_real_records_must_be_labelled_self() -> None:
     assert len(students) == 1
     assert students[0]["student_no"] == "221002446"
     assert students[0]["record_source"] == "self"
-    assert students[0]["enrollments"][0]["credits"] == 3.0
+    assert students[0]["enrollments"][0]["grade"] == "A"
 
     bad = _record_file()
     bad["students"][0]["record_source"] = "sample"
@@ -83,7 +73,7 @@ def test_real_records_loader_inserts_once(db, catalog) -> None:
     data = _record_file()
     first = seed_records(db, data, dry_run=False)
     db.flush()
-    assert first == {"students": 1, "enrollments": 2, "term_history": 1}
+    assert first == {"students": 1, "enrollments": 2}
 
     student = db.scalar(select(Student).where(Student.student_no == "221002446"))
     assert student is not None
@@ -99,22 +89,15 @@ def test_real_records_loader_inserts_once(db, catalog) -> None:
     }
     assert set(enrollments) == {"TST 101", "TST 102"}
     assert (enrollments["TST 101"].grade, enrollments["TST 101"].status) == ("A", "completed")
-    assert enrollments["TST 101"].reported_credits == 3
     assert (enrollments["TST 102"].grade, enrollments["TST 102"].status) == (
         None,
         "in_progress",
     )
 
-    reports = db.scalars(
-        select(TranscriptTerm).where(TranscriptTerm.student_id == student.id)
-    ).all()
-    assert len(reports) == 1
-    assert reports[0].overall_gpa == 4.0
-
     # A second run leaves the existing self-entered record untouched.
     second = seed_records(db, data, dry_run=False)
     db.flush()
-    assert second == {"students": 0, "enrollments": 0, "term_history": 0}
+    assert second == {"students": 0, "enrollments": 0}
     assert (
         db.scalar(
             select(func.count()).select_from(Student).where(Student.student_no == "221002446")
@@ -131,4 +114,4 @@ def test_real_records_dry_run_validates_without_writing(db, catalog) -> None:
 
     assert before == 0
     assert after == 0
-    assert summary == {"students": 1, "enrollments": 2, "term_history": 1}
+    assert summary == {"students": 1, "enrollments": 2}

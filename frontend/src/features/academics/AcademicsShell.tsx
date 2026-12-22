@@ -4,7 +4,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import ChatSidebar from "@/features/chat/ChatSidebar";
-import { getStudentId } from "@/lib/session";
 import { useStudent } from "@/lib/useStudent";
 import styles from "./academics.module.css";
 
@@ -25,9 +24,7 @@ export default function AcademicsShell({ tab, children }: AcademicsShellProps) {
       <ChatSidebar
         current="academics"
         onSignOut={signOut}
-        studentId={getStudentId(token)}
-        name={profile?.name ?? null}
-        studentNo={profile?.student_no ?? null}
+        profile={profile}
       />
 
       <main className={styles.main}>

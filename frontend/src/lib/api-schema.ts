@@ -383,6 +383,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/procedures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Procedures */
+        get: operations["list_procedures_procedures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/procedures/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Procedure */
+        get: operations["get_procedure_procedures__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/chat": {
         parameters: {
             query?: never;
@@ -991,6 +1025,66 @@ export interface components {
             credits: number;
             /** Courses */
             courses: components["schemas"]["PlanCourse"][];
+        };
+        /**
+         * Procedure
+         * @description `aliases` are other names students use for the service, in English or Arabic.
+         */
+        Procedure: {
+            /**
+             * Slug
+             * @example transcript-request
+             */
+            slug: string;
+            /**
+             * Title
+             * @example Transcript Request
+             */
+            title: string;
+            /**
+             * Category
+             * @example University Documents
+             */
+            category: string;
+            /**
+             * Aliases
+             * @example [
+             *       "Official transcript",
+             *       "academic transcript"
+             *     ]
+             */
+            aliases: string[];
+        };
+        /**
+         * ProcedureDetail
+         * @description `content` is the guide in Markdown, without its title, category and other names.
+         */
+        ProcedureDetail: {
+            /**
+             * Slug
+             * @example transcript-request
+             */
+            slug: string;
+            /**
+             * Title
+             * @example Transcript Request
+             */
+            title: string;
+            /**
+             * Category
+             * @example University Documents
+             */
+            category: string;
+            /**
+             * Aliases
+             * @example [
+             *       "Official transcript",
+             *       "academic transcript"
+             *     ]
+             */
+            aliases: string[];
+            /** Content */
+            content: string;
         };
         /**
          * Profile
@@ -2292,6 +2386,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_procedures_procedures_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Procedure"][];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_procedure_procedures__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcedureDetail"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Procedure not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

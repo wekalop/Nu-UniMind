@@ -69,7 +69,7 @@ export default function HomeDashboard() {
 
           <section className={styles.card} aria-labelledby="procedures-heading">
             <h2 id="procedures-heading">University Procedures</h2>
-            <p>The full list of services is coming soon. For now, ask the Docs Assistant:</p>
+            <p>Find the steps, fees and links for a request, or ask the Docs Assistant:</p>
             <ul className={styles.questions}>
               {PROCEDURE_QUESTIONS.map((question) => (
                 <li key={question}>
@@ -79,6 +79,9 @@ export default function HomeDashboard() {
                 </li>
               ))}
             </ul>
+            <Link href="/procedures" className={styles.cardLink}>
+              Browse all services
+            </Link>
           </section>
         </div>
 

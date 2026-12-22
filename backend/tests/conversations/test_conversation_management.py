@@ -3,8 +3,86 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.conversations.service import DEFAULT_TITLE, TITLE_MAX_LENGTH, title_from_question
+from app.conversations import service
+from app.conversations.service import (
+    DEFAULT_TITLE,
+    TITLE_MAX_LENGTH,
+    TITLE_PROMPT,
+    generate_title,
+    title_from_question,
+)
 from tests.conversations.conftest import History
+
+
+# The compact title asks the LLM for a concept label from the first question.
+def test_generate_title_asks_for_a_compact_concept(monkeypatch) -> None:
+    calls = []
+
+    def fake_generate(system: str, prompt: str) -> str:
+        calls.append((system, prompt))
+        return "Operating Systems course requirements"
+
+    monkeypatch.setattr(service.llm, "generate", fake_generate)
+
+    question = "hi, what do I need to finish to take operating systems course"
+    title = generate_title(question)
+
+    assert title == "Operating Systems course requirements"
+    assert len(title) <= TITLE_MAX_LENGTH
+    assert calls == [(TITLE_PROMPT, f"Student question: {question}")]
+
+
+# The LLM reply is reduced to one plain title line.
+def test_generate_title_cleans_the_llm_reply(monkeypatch) -> None:
+    monkeypatch.setattr(
+        service.llm,
+        "generate",
+        lambda system, prompt: 'Title: "Operating   Systems requirements".\nExtra line',
+    )
+
+    assert generate_title("hi, operating systems?") == "Operating Systems requirements"
+
+
+# A long generated title is capped at a word boundary.
+def test_generate_title_shortens_a_long_llm_reply(monkeypatch) -> None:
+    reply = "Registering for the applied artificial intelligence graduation project"
+    monkeypatch.setattr(service.llm, "generate", lambda system, prompt: reply)
+
+    title = generate_title("Can I register for the graduation project?")
+
+    assert len(title) <= TITLE_MAX_LENGTH + 1
+    assert title.endswith("…")
+
+
+# A failed title call keeps the chat saveable with the deterministic fallback.
+def test_generate_title_falls_back_when_the_llm_fails(monkeypatch) -> None:
+    def fail(system: str, prompt: str) -> str:
+        raise RuntimeError("LLM unavailable")
+
+    monkeypatch.setattr(service.llm, "generate", fail)
+
+    assert (
+        generate_title("  How   many credits\ncan I take?  ")
+        == title_from_question("  How   many credits\ncan I take?  ")
+        == "How many credits can I take?"
+    )
+
+
+# An empty LLM reply also falls back.
+def test_generate_title_falls_back_on_an_empty_reply(monkeypatch) -> None:
+    monkeypatch.setattr(service.llm, "generate", lambda system, prompt: "  \n")
+
+    assert generate_title("Can I take ML?") == "Can I take ML?"
+
+
+# A blank question is the default title without calling the LLM.
+def test_generate_title_skips_the_llm_for_a_blank_question(monkeypatch) -> None:
+    def unexpected(system: str, prompt: str) -> str:
+        pytest.fail("The LLM should not be called for a blank question")
+
+    monkeypatch.setattr(service.llm, "generate", unexpected)
+
+    assert generate_title("  \n\t ") == DEFAULT_TITLE
 
 
 def test_title_uses_the_first_question() -> None:

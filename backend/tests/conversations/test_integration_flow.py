@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.assistant.chat.service import EXAMPLE_ANSWERS
 from app.assistant.rag import pipeline
 from app.auth.service import hash_password
+from app.conversations import service as conversations_service
 from app.db.models import Student, StudentCredential
 from app.db.session import get_db
 from app.main import create_app
@@ -45,6 +46,11 @@ def answers(monkeypatch):
 
     monkeypatch.setattr(pipeline, "answer", fake_answer)
     monkeypatch.setattr(pipeline, "stream", fake_stream)
+    monkeypatch.setattr(
+        conversations_service.llm,
+        "generate",
+        lambda system, prompt: "Official transcript request",
+    )
     return calls
 
 
@@ -83,11 +89,12 @@ def test_login_chat_and_history_work_together(api, answers, stream):
     assert listing["total"] == 1
     row = listing["conversations"][0]
     assert row["id"] == conversation_id
-    assert row["title"] == question
+    assert row["title"] == "Official transcript request"
     assert row["mode"] == "docs"
     assert row["message_count"] == 2
 
     detail = api.get(f"/conversations/{conversation_id}", headers=headers).json()
+    assert detail["title"] == "Official transcript request"
     assert [message["role"] for message in detail["messages"]] == ["user", "assistant"]
     assert detail["messages"][0]["content"] == question
     assert detail["messages"][1]["content"] == EXAMPLE_ANSWERS["docs"].answer

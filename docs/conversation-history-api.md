@@ -153,15 +153,19 @@ Deleting a conversation that does not exist, or belongs to another student, retu
 ### Title generation
 
 A conversation's title is generated from the student's first question when the conversation is
-saved:
+saved as a compact concept label in the question's language, not a copy of the question:
 
-- whitespace is collapsed;
-- a question of up to 60 characters is kept as-is;
-- a longer question is cut at a word boundary and ends with `…`;
-- a blank question becomes `New chat`.
+- greetings, filler and the question wording are reduced to a short topic of 2–6 words (at most
+  48 characters, capped at 60);
+- the main subject and intent are kept, and the title never answers or adds facts;
+- a blank question becomes `New chat`;
+- if the LLM cannot produce a usable title, the deterministic fallback collapses whitespace and
+  cuts a long question at a word boundary, ending with `…`.
 
-`title_from_question` in `service.py` owns this rule. `POST /chat` uses it when it creates a
-conversation for the first answered question. A manual rename replaces the generated title.
+`generate_title` in `service.py` asks the LLM for the compact title and falls back to
+`title_from_question` on failure or an empty reply. `POST /chat` uses it when it creates a
+conversation for the first answered question. A manual rename replaces the generated title;
+existing conversations keep their stored title until renamed.
 
 ## 4. Source format
 
@@ -222,8 +226,10 @@ All failures use the project error format:
 5. **Pagination defaults to 50, maximum 100.** Phase 1 lists are small, but the shape is ready.
 6. **`PATCH` returns the list row shape; `DELETE` returns 204.** The sidebar can replace or remove
    a row without a second request, and a successful delete has no body.
-7. **Title generation is deterministic, not an LLM call.** It is free, predictable and fast, and a
-   student can always rename the result.
+7. **Title generation asks the LLM for a compact concept, with a deterministic fallback.** A raw
+   question copied into the sidebar is often too long and not a useful label. The LLM produces a
+   short topic in the student's language, and the fallback keeps saving reliable if the LLM is
+   unavailable. A student can always rename the result.
 
 ## 8. Dependencies and integration
 
@@ -246,6 +252,7 @@ History is stored in PostgreSQL, and follows staging's module contract:
   `ConversationRepository` (`app/db/conversation_repository.py`). It is plain Python with no
   FastAPI imports, like `catalog/service.py` and `records/service.py`.
 - `POST /chat` saves every answered question: the first one creates the conversation (titled with
+  `generate_title`, which asks the LLM for a compact concept and falls back to
   `title_from_question`), and each question and answer is stored with the answer's sources. The
   response and the stream's `done` event return `conversation_id`; sending it back continues the
   conversation. Answer cards and suggestions are not stored, so a reopened chat shows the plain
@@ -291,7 +298,7 @@ History is stored in PostgreSQL, and follows staging's module contract:
 | Empty history returns an empty list | empty-student test |
 | Missing/invalid token is rejected | 401 tests |
 | Source cards carry title, page, version and excerpt | source fields + detail test |
-| Title comes from the first question | `title_from_question` + unit tests |
+| Title comes from the first question as a compact concept | `generate_title` + fallback + unit tests |
 | A student can rename their own conversation | `PATCH`, detail/list assertions |
 | A student can delete their own conversation | `DELETE` 204, 404 after delete |
 | Rename/delete of another student's conversation is not found | ownership tests |

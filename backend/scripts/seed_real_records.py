@@ -194,14 +194,21 @@ def seed_records(session: Session, data: dict[str, Any], *, dry_run: bool) -> di
     curriculum = resolve_curriculum(session, data)
     summary = {"students": 0, "enrollments": 0}
 
-    for record in students:
-        created, enrollment_count = load_student_record(session, curriculum, record)
-        if created:
-            summary["students"] += 1
-            summary["enrollments"] += enrollment_count
-
-    if dry_run:
-        session.rollback()
+    # Dry-run rolls back only this loader's work, not the caller's session/transaction.
+    nested = session.begin_nested()
+    try:
+        for record in students:
+            created, enrollment_count = load_student_record(session, curriculum, record)
+            if created:
+                summary["students"] += 1
+                summary["enrollments"] += enrollment_count
+        if dry_run:
+            nested.rollback()
+        else:
+            nested.commit()
+    except Exception:
+        nested.rollback()
+        raise
     return summary
 
 

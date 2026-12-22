@@ -2,7 +2,7 @@
 
 These stories cover the whole project. Paste each story into its own GitHub issue, labelled `type:story`, and put it on the project board. Create each sub-task as a sub-issue, labelled `type:task`, and group them into milestones (Foundation, Core flow, Polish and release).
 
-The project is done when every sub-task in every story is done, except the ones marked **Descoped**. Descoped sub-tasks are out of this release: hardening (KAN-22), editing the record (KAN-55) and automatic mode (KAN-61).
+The project is done when every sub-task in every story is done, except the ones marked **Descoped**. Descoped sub-tasks are out of this release: hardening (KAN-22), editing the record (KAN-55), answer feedback (KAN-60) and automatic mode (KAN-61).
 
 **Flow all stories share:**
 1. The student registers with their university username (for example `h.medhat2446`). UniMind emails a verification code to `h.medhat2446@nu.edu.eg`, the student enters it and sets a password, and is signed in.
@@ -87,7 +87,7 @@ Answer + sources, saved and streamed
 
 As a developer, I need to implement **registration with email verification and onboarding** for UniMind that allows a student to prove they belong to the university with their university email, create a password, and build their own academic record from the faculty, major and course catalog.
 
-The feature will be developed incrementally. First, the backend will send a verification code to `<username>@nu.edu.eg`, check it, and let the student set a password. Then it will store the codes and serve the catalog and the student's record. After that, the registration and onboarding screens will be built on the typed client. Finally, password reset, transcript upload, answer feedback and the Home, My Academics and University Procedures pages complete the UI design.
+The feature will be developed incrementally. First, the backend will send a verification code to `<username>@nu.edu.eg`, check it, and let the student set a password. Then it will store the codes and serve the catalog and the student's record. After that, the registration and onboarding screens will be built on the typed client. Finally, password reset, transcript upload and the Home, My Academics and University Procedures pages complete the UI design.
 
 The final flow should be:
 
@@ -123,7 +123,7 @@ Chat screen
 12. My Academics pages: graduation audit and what-if plans.
 13. University Procedures pages: the services catalog and the procedure detail page.
 14. Transcript upload screen: upload an unofficial transcript PDF, show the courses Farha's parser found, let the student fix or remove each one, then save them through the record endpoint.
-15. Answer feedback: the "Report a problem with this answer" link, an endpoint that saves the report with the question, answer and sources, and a way for the team to review the reports.
+15. **Descoped (KAN-60).** Answer feedback: the "Report a problem with this answer" link, an endpoint that saves the report with the question, answer and sources, and a way for the team to review the reports.
 
 **Acceptance Criteria**
 
@@ -133,7 +133,6 @@ Chat screen
 - Onboarding shows majors only for the chosen faculty and courses only for the chosen major and version, with credit hours filled in.
 - A saved record only contains courses from the catalog, uses the token's student id, and is marked self-entered or sample.
 - A student can upload a transcript and confirm the courses before they are saved.
-- A report on an answer is saved with the question, answer and sources.
 - The screens follow the UniMind UI design, work at phone width and by keyboard.
 
 ---

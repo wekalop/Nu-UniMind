@@ -19,8 +19,6 @@ services:
       - ./backend/app:/app/app
       - ./backend/tests:/app/tests
       - ./backend/scripts:/app/scripts
-      # Source documents for the ingestion script.
-      - ./data:/data:ro
 
   frontend:
     build:

@@ -104,11 +104,7 @@ export default function MobileNavigation({
           <span>Study</span>
         </Link>
 
-        <button
-          type="button"
-          className={styles.navButton}
-          disabled
-        >
+        <Link href="/procedures" className={styles.navButton}>
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -120,7 +116,7 @@ export default function MobileNavigation({
             <path d="M14 3v5h5M9 12h6M9 16h6" />
           </svg>
           <span>Docs</span>
-        </button>
+        </Link>
 
         <button
           ref={historyButtonRef}

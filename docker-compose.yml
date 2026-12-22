@@ -58,6 +58,9 @@ services:
       VECTOR_DB_URL: ${VECTOR_DB_URL:-http://vector-db:6333}
       VECTOR_DB_API_KEY: ${VECTOR_DB_API_KEY:-}
       VECTOR_DB_COLLECTION: ${VECTOR_DB_COLLECTION:-unimind_documents_onnx}
+    volumes:
+      # The procedure guides for GET /procedures, and source documents for the ingestion script.
+      - ./data:/data:ro
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:

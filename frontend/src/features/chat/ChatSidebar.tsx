@@ -8,7 +8,7 @@ import styles from "./ChatSidebar.module.css";
 type ChatSidebarProps = {
   onSignOut: () => void;
   // The page the student is on; recent chats show on the chat page only.
-  current?: "home" | "chat" | "academics";
+  current?: "home" | "chat" | "academics" | "procedures";
   onOpenConversation?: (conversationId: number) => void;
   activeConversationId?: number | null;
   historyRefreshKey?: number;
@@ -72,9 +72,14 @@ export default function ChatSidebar({
           {current === "academics" && <span className={styles.activeDot} />}
         </Link>
 
-        <button type="button" disabled>
+        <Link
+          href="/procedures"
+          className={current === "procedures" ? styles.active : undefined}
+          aria-current={current === "procedures" ? "page" : undefined}
+        >
           University Procedures
-        </button>
+          {current === "procedures" && <span className={styles.activeDot} />}
+        </Link>
       </nav>
 
       {onOpenConversation && (

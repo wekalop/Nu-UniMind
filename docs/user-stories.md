@@ -2,15 +2,14 @@
 
 These stories cover the whole project. Paste each story into its own GitHub issue, labelled `type:story`, and put it on the project board. Create each sub-task as a sub-issue, labelled `type:task`, and group them into milestones (Foundation, Core flow, Polish and release).
 
-The project is done when every sub-task in every story is done. Together they build the whole product in the UI design.
+The project is done when every sub-task in every story is done, except the ones marked **Descoped**. Descoped sub-tasks are out of this release: hardening (KAN-22), editing the record (KAN-55) and automatic mode (KAN-61).
 
 **Flow all stories share:**
 1. The student registers with their university username (for example `h.medhat2446`). UniMind emails a verification code to `h.medhat2446@nu.edu.eg`, the student enters it and sets a password, and is signed in.
 2. The student builds their academic record: faculty, then a major in that faculty and its curriculum version, then the courses they took with term and grade. Credit hours come from the catalog. They can also use a sample record, or skip if they only need procedures.
-3. The student picks the Academic Assistant or the Docs Assistant (switch any time), or lets UniMind choose, and every question goes to `POST /chat {token, mode, question}` and one RAG pipeline.
+3. The student picks the Academic Assistant or the Docs Assistant (switch any time), and every question goes to `POST /chat {token, mode, question}` and one RAG pipeline.
    - **Docs mode:** search the Vector DB for procedure documents, send the chunks to the LLM.
    - **Academic mode:** read the student's record from PostgreSQL, use it to search the Vector DB for the applicable bylaws, send the question, the record and the bylaw chunks to the LLM.
-   - **Auto mode:** UniMind picks the sources itself, and one answer can use both.
 4. The student also uses the Home dashboard, My Academics (graduation audit, what-if plans), University Procedures pages and conversation history.
 
 **Ownership rules**
@@ -25,7 +24,7 @@ The project is done when every sub-task in every story is done. Together they bu
 
 As a developer, I need to implement **secure login and the chat pipeline** for UniMind that allows a student to sign in, and then ask a question in Academic or Docs mode and receive a clear answer with sources.
 
-The feature will be developed incrementally. First, UniMind will expose a published API contract with mock answers so the frontend can start right away. Then it will add login and token verification. After that, it will protect `POST /chat`, add mode routing and the LLM client, connect the student record and Vector DB search, stream the answer and save each message. Then it will refuse to guess when nothing relevant is found, and be hardened for release. Finally, automatic mode routing, the graduation audit engine and the what-if planner complete it.
+The feature will be developed incrementally. First, UniMind will expose a published API contract with mock answers so the frontend can start right away. Then it will add login and token verification. After that, it will protect `POST /chat`, add mode routing and the LLM client, connect the student record and Vector DB search, stream the answer and save each message. Then it will refuse to guess when nothing relevant is found. Finally, the graduation audit engine and the what-if planner complete it.
 
 The final flow should be:
 
@@ -63,8 +62,8 @@ Answer + sources, saved and streamed
 7. RAG pipeline with mode routing: academic reads the student record first, docs does not. Calls `getStudentData` (Marwa) and `VectorStore.search` (Farha).
 8. LLM client and prompt builder: the prompt contains only the question, the student record and the retrieved chunks, and the answer carries its sources.
 9. Streaming and saving: stream the answer to the client, save the question and the answer to the conversation.
-10. Hardening: no-result handling ("not found in the sources"), tests for both modes and invalid tokens, error format, logging and rate limiting.
-11. Automatic mode: `mode: "auto"` picks Academic, Docs or both for each question, and one answer combines both sources with separate sections. Measured on a routing test set.
+10. **Descoped (KAN-22).** Hardening: no-result handling ("not found in the sources"), tests for both modes and invalid tokens, error format, logging and rate limiting.
+11. **Descoped (KAN-61).** Automatic mode: `mode: "auto"` picks Academic, Docs or both for each question, and one answer combines both sources with separate sections. Measured on a routing test set.
 12. Graduation audit engine: from the student record and the curriculum rules, compute each requirement group (complete, in progress, remaining, unresolved), credits and GPA, each tied to its source.
 13. What-if planner: apply a change (postpone, drop, add a summer term) to the plan and show the term-by-term result and the graduation term, without changing the saved record.
 
@@ -78,7 +77,7 @@ Answer + sources, saved and streamed
 - Every answer returns its sources, and when nothing relevant is found the assistant says so instead of guessing.
 - The answer streams to the client, and the question and answer are saved to the conversation.
 - The API contract with mock responses is available early, so the frontend is never blocked.
-- Failures return a clear error format and are logged, and the endpoints are rate limited.
+- Failures return a clear error format and are logged. Rate limiting is descoped (KAN-22).
 
 ---
 
@@ -88,7 +87,7 @@ Answer + sources, saved and streamed
 
 As a developer, I need to implement **registration with email verification and onboarding** for UniMind that allows a student to prove they belong to the university with their university email, create a password, and build their own academic record from the faculty, major and course catalog.
 
-The feature will be developed incrementally. First, the backend will send a verification code to `<username>@nu.edu.eg`, check it, and let the student set a password. Then it will store the codes and serve the catalog and the student's record. After that, the registration and onboarding screens will be built on the typed client. Finally, password reset, transcript upload, editing the record, answer feedback and the Home, My Academics and University Procedures pages complete the UI design.
+The feature will be developed incrementally. First, the backend will send a verification code to `<username>@nu.edu.eg`, check it, and let the student set a password. Then it will store the codes and serve the catalog and the student's record. After that, the registration and onboarding screens will be built on the typed client. Finally, password reset, transcript upload, answer feedback and the Home, My Academics and University Procedures pages complete the UI design.
 
 The final flow should be:
 
@@ -119,7 +118,7 @@ Chat screen
 7. Registration screens: username with the fixed `@nu.edu.eg` suffix, the code screen with resend and expiry, the password screen, clear errors for a wrong or expired code, and a "Create an account" link on the sign-in screen.
 8. Onboarding screens: faculty, then the majors of that faculty and the curriculum version, then the courses with term, grade and credits, plus "Use a sample record" and "Skip".
 9. Password reset: request a code by username, verify it and set a new password, reusing the registration code flow.
-10. Edit my record: a profile page to add, change or remove courses each term, saved through the record endpoint.
+10. **Descoped (KAN-55).** Edit my record: a profile page to add, change or remove courses each term, saved through the record endpoint.
 11. Home dashboard with the question box, My Academics and University Procedures cards. Its degree progress, GPA and next step come from the graduation audit engine (Login, Auth and Chat Pipeline, sub-task 12), so it is built after it.
 12. My Academics pages: graduation audit and what-if plans.
 13. University Procedures pages: the services catalog and the procedure detail page.

@@ -113,9 +113,11 @@ assistant message as text arrives, then replaces it with the final answer and so
 Failed or interrupted streams discard the incomplete draft. Leaving chat or signing out aborts
 the active request; Send stays disabled until the request finishes.
 The history sidebar loads `GET /conversations`, and selecting a row opens
-`GET /conversations/{id}` into the same message list with its source cards. Because this increment
-does not save conversations, sending a question while a saved conversation is open starts a new
-chat. It adds no dependencies, timers, queues, or retries.
+`GET /conversations/{id}` into the same message list with its source cards. A live chat saves each
+answered question in PostgreSQL and sends its `conversation_id` with follow-ups so they stay in the
+same conversation. A reopened saved conversation remains read-only in the chat screen, so sending
+a question from it starts a new chat. Failed history, open and chat requests show a clear message
+with a user-triggered retry; there are no background timers or queues.
 
 ## Environments
 

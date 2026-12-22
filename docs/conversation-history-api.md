@@ -1,21 +1,23 @@
 # Conversation History API
 
 **Owner:** Abdalla · **Reviewers:** Hassan (API contract, auth) and Omar (frontend)
-**Status:** Draft for review - subtasks 1, 2, 3, 4, 5, 7 and 8 of the Conversation History and API Client story.
+**Status:** Complete - subtasks 1-10 of the Conversation History and API Client story.
 
 ## 1. Purpose and scope
 
 A signed-in student can list their own past conversations and open one to read its messages and
 source cards. This document fixes the routes, JSON shapes, source format and rules that the
-frontend client builds on.
+frontend client and automatic contract checks build on.
 
-Phase 1 covers **read-only history**:
+The story covers **persisted conversation history**:
 
 - list the student's conversations, newest first;
-- open one conversation with its messages and sources.
-
-Subtask 4 adds title generation, rename and delete. The typed client is subtask 5. This document is
-the contract those subtasks build on.
+- open one conversation with its messages and sources;
+- generate a title from the first question, rename and delete a conversation;
+- generate the typed client from the OpenAPI contract (subtask 5);
+- show history in the sidebar, reopen a conversation and start a new chat;
+- show clear network/server errors with retry, plus history loading and empty states;
+- keep the contract and client in sync with a drift test and a final login/chat/history check.
 
 ## 2. Authentication and ownership
 
@@ -25,9 +27,8 @@ the contract those subtasks build on.
   **404 Not Found**, not 403, so the API does not reveal that the conversation exists.
 - Missing, invalid or expired tokens return **401 Unauthorized**.
 
-> Current implementation note: the module keeps a fixed dataset in `service.py` until Marwa's
-> PostgreSQL conversation repository lands. Authentication already uses Hassan's verified JWT.
-> See section 9.
+> Current implementation note: history reads and writes go through `ConversationRepository` in
+> PostgreSQL, and authentication uses the shared verified-JWT dependency. See section 9.
 
 ## 3. Routes
 
@@ -159,8 +160,8 @@ saved:
 - a longer question is cut at a word boundary and ends with `…`;
 - a blank question becomes `New chat`.
 
-`title_from_question` in `service.py` owns this rule. `POST /chat` will call it when saving messages
-lands (Marwa's conversation repository). A manual rename replaces the generated title.
+`title_from_question` in `service.py` owns this rule. `POST /chat` uses it when it creates a
+conversation for the first answered question. A manual rename replaces the generated title.
 
 ## 4. Source format
 
@@ -228,12 +229,14 @@ All failures use the project error format:
 
 | Dependency | Owner | Needed for |
 |---|---|---|
-| `conversations` and `messages` tables, with `sources` JSON | Marwa | Replace the fixed data in `service.py`. |
+| `conversations` and `messages` tables, with `sources` JSON | Marwa | Done: history reads and writes through `ConversationRepository`. |
 | `conversations.student_id` index and `ON DELETE CASCADE` on messages | Marwa | Correct ownership queries and clean deletes. |
 | `get_current_student_id` from the verified JWT | Hassan | Done: history uses the real token dependency. |
 | Source shape shared with `/chat` | Hassan | History reuses `app.assistant.chat.schemas.Source`. |
 | Generated OpenAPI types | Abdalla | `frontend/src/lib/api-schema.ts`, checked by `npm run api:check`. |
-| Sidebar and source-card components | Omar | Consume the routes in this document. |
+| Sidebar and source-card components | Omar | Done: consume the routes in this document. |
+| Contract drift test | Abdalla | Done: backend contract test and frontend `api:check` in CI. |
+| Login, chat and history integration test | Abdalla | Done: `tests/conversations/test_integration_flow.py`. |
 
 ## 9. Current implementation status
 
@@ -269,6 +272,14 @@ History is stored in PostgreSQL, and follows staging's module contract:
   assistant label. **New chat** clears the screen. Sending a question while a saved conversation is
   open starts a new chat. Follow-ups in a live chat send its `conversation_id`, so they stay in the
   same conversation, and the sidebar reloads after each saved answer.
+- Failed conversation opens and chat sends show a clear network or server message with a **Try
+  again** action. Failed sends remove the optimistic user and assistant messages before retrying,
+  so the retry does not duplicate a turn.
+- `HistoryList` already shows loading, empty and error states with **Try again**; the integrated
+  branch verifies those states together with the chat error retry flow.
+- `backend/tests/conversations/test_integration_flow.py` exercises login, chat (JSON and streamed),
+  follow-up continuation, history, rename and delete together. `tests/core/test_openapi.py` checks
+  that the committed contract matches the API and includes the login, chat and history routes.
 
 ## 10. Acceptance criteria mapping
 
@@ -290,10 +301,28 @@ History is stored in PostgreSQL, and follows staging's module contract:
 | Reopening a conversation shows its messages and source cards | `getConversation` + `frontend/src/app/chat/page.tsx` |
 | A student can start a new chat | **New chat** button and `handleNewChat` |
 | Selecting a sidebar row opens that conversation | `HistoryList` row buttons + active highlight |
+| History loading, empty and error states | `HistoryList` + `test_empty_history_returns_empty_list` |
+| Network and server errors show a clear message and retry | `frontend/src/app/chat/page.tsx` + `HistoryList.tsx` |
+| Contract test fails when client and API drift apart | `tests/core/test_openapi.py`, `frontend/scripts/check-api.mjs`, CI |
+| Final login, chat and history integration check | `tests/conversations/test_integration_flow.py`, section 11 |
 
-## 11. Manual check
+## 11. Final integration check
 
-Sign in first and put the returned access token in `TOKEN`:
+Run the automated contract and integration checks first:
+
+```bash
+cd backend
+python -m pytest tests/conversations/test_integration_flow.py tests/core/test_openapi.py -q
+
+cd ../frontend
+npm run api:check
+```
+
+`test_integration_flow.py` covers login, a first chat question, sidebar history, opening the
+conversation with sources, a follow-up in the same conversation, rename and delete in both JSON and
+streamed chat modes.
+
+For the manual API check, sign in first and put the returned access token in `TOKEN`:
 
 ```bash
 TOKEN="<access token from POST /auth/login>"
@@ -325,6 +354,8 @@ In the web app, after signing in:
    and the follow-up is added to the same conversation.
 5. With a saved conversation open, send a question. UniMind starts a new chat instead of appending
    to the saved one.
+6. Fail a history, open or chat request (or disconnect the API) and check that a clear message and
+   **Try again** appear; retry after restoring the API and verify the result appears once.
 
 Check the generated client too:
 

@@ -12,11 +12,13 @@ import styles from "./ChatInput.module.css";
 type ChatInputProps = {
   onSend: (question: string) => void;
   disabled?: boolean;
+  placeholder?: string;
 };
 
 export default function ChatInput({
   onSend,
   disabled = false,
+  placeholder = "Ask a follow-up...",
 }: ChatInputProps) {
   const [question, setQuestion] = useState("");
   const inputId = useId();
@@ -89,7 +91,7 @@ export default function ChatInput({
           setQuestion(event.target.value)
         }
         onKeyDown={handleKeyDown}
-        placeholder="Ask a follow-up..."
+        placeholder={placeholder}
         aria-describedby={hintId}
         readOnly={disabled}
         autoComplete="off"

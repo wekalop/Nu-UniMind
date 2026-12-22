@@ -1,4 +1,4 @@
-# Scripts
+﻿# Scripts
 
 One-off commands run from the `backend/` folder, for example:
 
@@ -28,8 +28,9 @@ python -m scripts.seed_samples
 ## Load self-entered student records
 
 `scripts.seed_real_records` loads real, self-entered records supplied in a JSON file. No real
-student data is committed to the repository. Run `scripts.seed` first so the program, curriculum
-and course codes exist. The file describes one program/curriculum and a list of students:
+student data is committed to the repository. It only adds a record to an account that already
+exists (matched by `email`), so it never creates a student row with no login. Run
+`scripts.seed` first so the program, curriculum and course codes exist.
 
 ```json
 {
@@ -37,8 +38,8 @@ and course codes exist. The file describes one program/curriculum and a list of 
   "curriculum": {"version": "2017"},
   "students": [
     {
-      "student_no": "221002446",
-      "name": "Student Name",
+      "email": "student1@nu.edu.eg",
+      "name": "Test Student",
       "record_source": "self",
       "enrollments": [
         {"code": "CSCI 101", "term": "Fall 2024", "status": "completed", "grade": "A"}
@@ -48,8 +49,10 @@ and course codes exist. The file describes one program/curriculum and a list of 
 }
 ```
 
-Students are matched on `student_no`, existing students are never overwritten, and completed
-courses need a grade. Run it from `backend/`:
+Each enrollment is validated with the same rules as the record API: term must be
+`Fall|Spring|Summer YYYY`, grade must be one of the allowed values, a completed course needs a
+grade, and other courses must not have one. Accounts that already have a record are skipped, so
+the loader never overwrites student data. Run it from `backend/`:
 
 ```bash
 python -m scripts.seed_real_records --file ../path/to/records.json --dry-run
@@ -68,7 +71,7 @@ python -m scripts.extract_catalog all
 python -m scripts.seed --file ../data/catalog/nu-cs-2017.generated.json --dry-run
 ```
 
-To extract the three newer curricula from the 2022–2023 specifications:
+To extract the three newer curricula from the 2022�?"2023 specifications:
 
 ```bash
 python -m scripts.extract_catalog all --specifications
@@ -77,12 +80,12 @@ python -m scripts.seed --file ../data/catalog/nu-cs-22-23.generated.json --dry-r
 
 The newer files use curriculum version `22-23`. Their effective dates stay empty until confirmed.
 Reported degree totals and the extracted requirement groups are listed separately when they disagree.
-CS 22–23 includes a `credit_breakdown` from the page 8 subject-area summary. It totals 135 credits.
+CS 22�?"23 includes a `credit_breakdown` from the page 8 subject-area summary. It totals 135 credits.
 Each course has a `subject_area` based on the confirmed course grouping. The Applied Computing
 courses are options for the nine-credit requirement. The three-credit General Knowledge Elective
 is stored under `elective_choices` with its eligible course prefixes. The seed loader uses the
 course-table groups.
-For AI 22–23, Basic Computing Sciences uses 45 credits (39 compulsory and 6 elective).
+For AI 22�?"23, Basic Computing Sciences uses 45 credits (39 compulsory and 6 elective).
 Courses on page 7 use their descriptions for prerequisites. An unconfirmed prerequisite appears
 as `prerequisite_status: "unconfirmed"` in the generated JSON.
 

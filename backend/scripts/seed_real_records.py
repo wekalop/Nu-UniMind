@@ -1,13 +1,13 @@
 """Load self-entered student records from a JSON file into PostgreSQL.
 
 The file is supplied outside the repository, so no real student data is committed here. It
-describes one program and curriculum version, plus the students who follow it. Re-running only
-inserts students that do not exist yet, so it is safe to run more than once.
+describes one program and curriculum version, plus the students who follow it. Records are added
+only to accounts that already exist. Re-running skips accounts that already have a record.
 
     python -m scripts.seed_real_records --file ../path/to/records.json --dry-run
     python -m scripts.seed_real_records --file ../path/to/records.json
 
-The catalog must be seeded first. Existing students are never changed by this loader.
+The catalog must be seeded first. Existing records are never changed by this loader.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -27,11 +28,10 @@ from app.db.models import (
     CurriculumCourse,
     Enrollment,
     Program,
-    Student,
+    StudentCredential,
 )
 from app.db.session import get_sessionmaker
-
-ALLOWED_STATUSES = {"completed", "in_progress", "withdrawn"}
+from app.records.schemas import RecordCourse
 
 
 def parse_args() -> argparse.Namespace:
@@ -73,59 +73,44 @@ def validate_real_records(data: dict[str, Any]) -> list[dict[str, Any]]:
         raise ValueError("Record file must contain a non-empty 'students' list.")
 
     validated: list[dict[str, Any]] = []
-    seen_student_nos: set[str] = set()
+    seen_emails: set[str] = set()
     for record in students:
         if not isinstance(record, dict):
             raise ValueError("Each student must be a JSON object.")
 
-        student_no = _required_text(record.get("student_no"), "student_no")
-        if student_no in seen_student_nos:
-            raise ValueError(f"Duplicate student_no {student_no!r}.")
-        seen_student_nos.add(student_no)
+        email = _required_text(record.get("email"), "email").lower()
+        if email in seen_emails:
+            raise ValueError(f"Duplicate email {email!r}.")
+        seen_emails.add(email)
 
-        name = _required_text(record.get("name"), f"{student_no!r} name")
+        name = str(record.get("name", "")).strip() or None
         if str(record.get("record_source", "")).strip() != "self":
-            raise ValueError(f"{student_no!r} must be labelled record_source='self'.")
+            raise ValueError(f"{email!r} must be labelled record_source='self'.")
 
         raw_enrollments = record.get("enrollments")
         if not isinstance(raw_enrollments, list) or not raw_enrollments:
-            raise ValueError(f"{student_no!r} needs a non-empty 'enrollments' list.")
+            raise ValueError(f"{email!r} needs a non-empty 'enrollments' list.")
 
         enrollments: list[dict[str, Any]] = []
         seen_pairs: set[tuple[str, str]] = set()
         for item in raw_enrollments:
             if not isinstance(item, dict):
-                raise ValueError(f"{student_no!r} has an enrollment that is not an object.")
-            code = _required_text(item.get("code"), f"{student_no!r} enrollment code")
-            term = _required_text(item.get("term"), f"{student_no!r} enrollment term")
-            status = str(item.get("status", "")).strip()
-            grade = item.get("grade")
+                raise ValueError(f"{email!r} has an enrollment that is not an object.")
+            try:
+                course = RecordCourse.model_validate(item)
+            except ValidationError as exc:
+                detail = exc.errors()[0]["msg"] if exc.errors() else str(exc)
+                raise ValueError(f"{email!r} has an invalid enrollment: {detail}") from exc
 
-            pair = (code, term)
+            pair = (course.code, course.term)
             if pair in seen_pairs:
-                raise ValueError(f"{student_no!r} repeats {code!r} in term {term!r}.")
+                raise ValueError(f"{email!r} repeats {course.code!r} in term {course.term!r}.")
             seen_pairs.add(pair)
-            if status not in ALLOWED_STATUSES:
-                raise ValueError(f"{student_no!r} has invalid status {status!r} for {code!r}.")
-            if grade is not None and not isinstance(grade, str):
-                raise ValueError(f"{student_no!r} has a non-text grade for {code!r}.")
-            if status == "completed" and not grade:
-                raise ValueError(f"{student_no!r} completed {code!r} but has no grade.")
-            if status != "completed" and grade is not None:
-                raise ValueError(f"{student_no!r} {code!r} is not completed but has a grade.")
-
-            enrollments.append(
-                {
-                    "code": code,
-                    "term": term,
-                    "status": status,
-                    "grade": grade.strip() if grade else None,
-                }
-            )
+            enrollments.append(course.model_dump())
 
         validated.append(
             {
-                "student_no": student_no,
+                "email": email,
                 "name": name,
                 "record_source": "self",
                 "enrollments": enrollments,
@@ -146,7 +131,7 @@ def resolve_curriculum(session: Session, data: dict[str, Any]) -> Curriculum:
     if curriculum is None:
         raise ValueError(
             f"Curriculum not found for {program_name!r} {version!r}. "
-            "Run `python -m scripts.seed --itcs` first."
+            "Run `python -m scripts.seed` first."
         )
     return curriculum
 
@@ -162,23 +147,31 @@ def resolve_course(session: Session, curriculum: Curriculum, code: str) -> Cours
     return course
 
 
-# Match on student_no and create only. An existing student may have been edited through the API,
-# so this loader never overwrites their record.
-def ensure_student(
+# Records are added only to existing accounts. An account that already has a record is left
+# untouched, so this loader never overwrites student data.
+def load_student_record(
     session: Session, curriculum: Curriculum, record: dict[str, Any]
 ) -> tuple[bool, int]:
-    student_no = record["student_no"]
-    if session.scalar(select(Student).where(Student.student_no == student_no)) is not None:
+    email = record["email"]
+    credentials = session.scalar(select(StudentCredential).where(StudentCredential.email == email))
+    if credentials is None:
+        raise ValueError(f"No account found for {email!r}. Create the account first.")
+
+    student = credentials.student
+    has_record = (
+        student.curriculum_id is not None
+        or student.record_source is not None
+        or session.scalar(select(Enrollment.id).where(Enrollment.student_id == student.id))
+        is not None
+    )
+    if has_record:
         return False, 0
 
-    student = Student(
-        student_no=student_no,
-        name=record["name"],
-        curriculum=curriculum,
-        record_source="self",
-    )
-    session.add(student)
-    session.flush()  # gives student.id for the enrollment rows
+    if student.name is None and record["name"]:
+        student.name = record["name"]
+    student.curriculum_id = curriculum.id
+    student.record_source = "self"
+    session.flush()
 
     for item in record["enrollments"]:
         course = resolve_course(session, curriculum, item["code"])
@@ -202,7 +195,7 @@ def seed_records(session: Session, data: dict[str, Any], *, dry_run: bool) -> di
     summary = {"students": 0, "enrollments": 0}
 
     for record in students:
-        created, enrollment_count = ensure_student(session, curriculum, record)
+        created, enrollment_count = load_student_record(session, curriculum, record)
         if created:
             summary["students"] += 1
             summary["enrollments"] += enrollment_count
@@ -226,7 +219,7 @@ def main() -> None:
     logging.disable(logging.INFO)
     summary = seed(args.file, args.dry_run)
     mode = "validated (dry run)" if args.dry_run else "seeded"
-    action = "would be created" if args.dry_run else "created"
+    action = "would be added" if args.dry_run else "added"
     print(f"{mode} self-entered student records from {args.file}")
     for name, count in summary.items():
         print(f"  {name}: {count} rows {action}")

@@ -1,17 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import ChatSidebar from "@/features/chat/ChatSidebar";
-import { getProfile, type Profile } from "@/lib/profile";
-import {
-  clearAccessToken,
-  getAccessToken,
-  getStudentId,
-  SESSION_CHANGE_EVENT,
-} from "@/lib/session";
+import { getStudentId } from "@/lib/session";
+import { useStudent } from "@/lib/useStudent";
 import styles from "./academics.module.css";
 
 type AcademicsShellProps = {
@@ -19,46 +13,10 @@ type AcademicsShellProps = {
   children: ReactNode;
 };
 
-// Re-render when the token changes (sign in or sign out in another tab).
-function subscribe(callback: () => void) {
-  window.addEventListener("storage", callback);
-  window.addEventListener(SESSION_CHANGE_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(SESSION_CHANGE_EVENT, callback);
-  };
-}
-
 // The My Academics frame: sidebar, heading, and the Graduation audit / What-if plans tabs.
 // Signed-out visitors go to sign in, and a student without a profile goes to set it up.
 export default function AcademicsShell({ tab, children }: AcademicsShellProps) {
-  const router = useRouter();
-  const token = useSyncExternalStore(subscribe, getAccessToken, () => null);
-  const [profile, setProfile] = useState<Profile | null>(null);
-
-  useEffect(() => {
-    if (!getAccessToken()) {
-      router.replace("/");
-      return;
-    }
-    let cancelled = false;
-    getProfile()
-      .then((loaded) => {
-        if (cancelled) return;
-        if (!loaded.name || !loaded.student_no) router.replace("/profile");
-        else setProfile(loaded);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [router, token]);
-
-  // Sign out and go back to sign in.
-  function handleSignOut() {
-    clearAccessToken();
-    router.replace("/");
-  }
+  const { token, profile, signOut } = useStudent();
 
   if (!token) return null;
 
@@ -66,7 +24,7 @@ export default function AcademicsShell({ tab, children }: AcademicsShellProps) {
     <div className={styles.layout}>
       <ChatSidebar
         current="academics"
-        onSignOut={handleSignOut}
+        onSignOut={signOut}
         studentId={getStudentId(token)}
         name={profile?.name ?? null}
         studentNo={profile?.student_no ?? null}

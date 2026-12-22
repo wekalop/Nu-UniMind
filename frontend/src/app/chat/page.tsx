@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   useSyncExternalStore,
@@ -24,6 +25,7 @@ import {
   getConversation,
   type ConversationMode,
 } from "@/lib/history";
+import { takePendingQuestion } from "@/lib/pendingQuestion";
 import { getProfile, type Profile } from "@/lib/profile";
 
 import {
@@ -265,7 +267,7 @@ export default function ChatPage() {
       router.push(target);
     }
   }
-  async function handleSend(question: string) {
+  async function handleSend(question: string, askMode: ChatMode = mode) {
     const trimmedQuestion = question.trim();
 
     if (
@@ -348,7 +350,7 @@ export default function ChatPage() {
 
     try {
       const response = await streamChat(
-        mode,
+        askMode,
         trimmedQuestion,
         (text) => {
           draft += text;
@@ -420,6 +422,20 @@ export default function ChatPage() {
       }
     }
   }
+
+  // Send the question asked on the home page, if there is one.
+  const sendPendingQuestion = useEffectEvent(() => {
+    const pending = takePendingQuestion();
+    if (!pending) return;
+    setMode(pending.mode);
+    void handleSend(pending.question, pending.mode);
+  });
+
+  // The timer lets a development double mount cancel the first run before it takes the question.
+  useEffect(() => {
+    const timer = window.setTimeout(() => sendPendingQuestion(), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   if (!token) {
     return null;

@@ -37,7 +37,7 @@ export default function LoginForm() {
 
       setStatus("Sign-in successful.");
 
-      router.replace("/chat");
+      router.replace("/home");
     } catch (error: unknown) {
       if (error instanceof ApiError && error.status === 401) {
         setError("Incorrect email or password. Please try again.");

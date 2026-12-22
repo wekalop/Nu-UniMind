@@ -54,11 +54,7 @@ export default function MobileNavigation({
         className={styles.navigation}
         aria-label="Mobile navigation"
       >
-        <button
-          type="button"
-          className={styles.navButton}
-          disabled
-        >
+        <Link href="/home" className={styles.navButton}>
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -70,7 +66,7 @@ export default function MobileNavigation({
             <path d="M9 21v-8h6v8" />
           </svg>
           <span>Home</span>
-        </button>
+        </Link>
 
         <button
           type="button"

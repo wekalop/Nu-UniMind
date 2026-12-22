@@ -132,7 +132,7 @@ export default function OnboardingForm() {
         grades={GRADES}
         onBack={() => setStep("program")}
         onUseSample={applySample}
-        onDone={() => router.replace("/chat")}
+        onDone={() => router.replace("/home")}
       />
     );
   }
@@ -208,7 +208,7 @@ export default function OnboardingForm() {
       <button
         type="button"
         className={registerStyles.textButton}
-        onClick={() => router.replace("/chat")}
+        onClick={() => router.replace("/home")}
       >
         Skip for now
       </button>

@@ -11,6 +11,7 @@ from app.assistant.chat.service import EXAMPLE_ANSWERS
 from app.assistant.rag import pipeline
 from app.assistant.rag.schemas import Turn
 from app.auth.service import create_access_token
+from app.conversations.service import title_from_question
 from app.core.errors import AppError
 from app.db import student_repository
 from app.db.models import (
@@ -25,6 +26,12 @@ from app.db.session import get_db
 from app.main import create_app
 
 AUTH = {"Authorization": f"Bearer {create_access_token(1)}"}
+
+
+# Keep chat tests offline; title generation is covered in the conversations tests.
+@pytest.fixture(autouse=True)
+def fallback_titles(monkeypatch):
+    monkeypatch.setattr(service, "generate_title", title_from_question)
 
 
 # A signed-in student on the test database: the client, their headers and their row.
@@ -202,6 +209,19 @@ def test_chat_saves_a_new_conversation(chat, answers, db):
     ]
     message = db.scalars(select(Message).where(Message.role == "assistant")).all()[-1]
     assert message.sources[0]["title"] == "Mock bylaw"
+
+
+# A new conversation stores the compact title generated from its first question.
+def test_chat_saves_the_generated_conversation_title(chat, answers, monkeypatch, db):
+    monkeypatch.setattr(service, "generate_title", lambda question: "Machine Learning eligibility")
+
+    response = chat.client.post(
+        "/chat", json={"mode": "academic", "question": "Can I take ML?"}, headers=chat.headers
+    )
+
+    assert response.status_code == 200
+    [(_, title, _)] = saved(db, chat.student)
+    assert title == "Machine Learning eligibility"
 
 
 # Sending the conversation id adds the next question to the same conversation.

@@ -23,7 +23,7 @@ from app.assistant.chat.schemas import (
 from app.assistant.rag import pipeline
 from app.assistant.rag.schemas import StudentContext, Turn
 from app.audit.service import get_audit
-from app.conversations.service import title_from_question
+from app.conversations.service import generate_title
 from app.core.errors import AppError, NotFoundError
 from app.core.logging import request_id_var
 from app.db.conversation_repository import ConversationRepository
@@ -154,7 +154,7 @@ def _save(
             conversation = ConversationRepository.create_conversation(
                 student_id,
                 mode=request.mode,
-                title=title_from_question(request.question),
+                title=generate_title(request.question),
                 session=db,
             )
             conversation_id = conversation["id"]

@@ -25,7 +25,7 @@ import {
   getConversation,
   type ConversationMode,
 } from "@/lib/history";
-import { takePendingQuestion } from "@/lib/pendingQuestion";
+import { takePendingConversation, takePendingQuestion } from "@/lib/pendingQuestion";
 import { getProfile, type Profile } from "@/lib/profile";
 
 import {
@@ -486,8 +486,13 @@ export default function ChatPage() {
     }
   }
 
-  // Send the question asked on the home page, if there is one.
-  const sendPendingQuestion = useEffectEvent(() => {
+  // Open the conversation picked on the home page, or send the question asked there.
+  const startPending = useEffectEvent(() => {
+    const conversation = takePendingConversation();
+    if (conversation !== null) {
+      void handleOpenConversation(conversation);
+      return;
+    }
     const pending = takePendingQuestion();
     if (!pending) return;
     setMode(pending.mode);
@@ -496,7 +501,7 @@ export default function ChatPage() {
 
   // The timer lets a development double mount cancel the first run before it takes the question.
   useEffect(() => {
-    const timer = window.setTimeout(() => sendPendingQuestion(), 0);
+    const timer = window.setTimeout(() => startPending(), 0);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -536,9 +541,7 @@ export default function ChatPage() {
         activeConversationId={
           activeConversation?.id ?? null
         }
-        studentId={studentId}
-        name={profile?.name ?? null}
-        studentNo={profile?.student_no ?? null}
+        profile={profile}
       />
 
       <main className={styles.main}>

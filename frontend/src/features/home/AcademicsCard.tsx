@@ -3,8 +3,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { getAudit, getPlan, type GraduationAudit, type StudyPlan } from "@/lib/academics";
+import Icon from "@/components/Icon";
+import {
+  getAudit,
+  getPlan,
+  type GraduationAudit,
+  type PlanTerm,
+  type StudyPlan,
+} from "@/lib/academics";
 import { ApiError } from "@/lib/api";
+import CardHeading from "./CardHeading";
 import styles from "./home.module.css";
 
 type Load =
@@ -13,17 +21,25 @@ type Load =
   | { state: "no-record" }
   | { state: "error" };
 
-// The student's next step: the next planned term, or what is left when no term is planned.
+// Course names as "A, B and C", with the rest counted.
+function listCourses(courses: PlanTerm["courses"]): string {
+  const names = courses.slice(0, 2).map((course) => course.title);
+  const more = courses.length - names.length;
+  if (more > 0) return `${names.join(", ")} and ${more} more`;
+  return names.join(" and ");
+}
+
+// The student's next step: finish this term, then the next planned one.
 function nextStep(plan: StudyPlan): string {
+  const current = plan.terms.find((term) => term.status === "current");
   const next = plan.terms.find((term) => term.status === "planned");
   if (next) {
-    const names = next.courses.map((course) => course.code ?? course.title);
-    const more = names.length > 3 ? ` and ${names.length - 3} more` : "";
-    return `Plan ${next.term}: ${names.slice(0, 3).join(", ")}${more} (${next.credits} credits)`;
+    const take = `take ${listCourses(next.courses)} in ${next.term}`;
+    return current ? `finish your courses this term, then ${take}.` : `${take}.`;
   }
-  if (plan.unscheduled?.length) return "Some remaining courses can't be planned yet. Check your audit";
-  if (plan.terms.length) return "Finish the courses you are taking now";
-  return "No courses left to plan. Check your audit before you apply to graduate";
+  if (plan.unscheduled?.length) return "some courses can't be planned yet. Check your audit.";
+  if (current) return "finish the courses you are taking now.";
+  return "no courses left to plan. Check your audit before you apply to graduate.";
 }
 
 // Degree progress, GPA and next step, from the graduation audit and the study plan.
@@ -47,14 +63,19 @@ export default function AcademicsCard() {
 
   return (
     <section className={styles.card} aria-labelledby="academics-heading">
-      <h2 id="academics-heading">My Academics</h2>
+      <CardHeading
+        id="academics-heading"
+        icon="academics"
+        title="My Academics"
+        subtitle="Advising, graduation audit and what-if plans"
+      />
 
       {load.state === "loading" && <p role="status">Loading your progress…</p>}
 
       {load.state === "no-record" && (
         <>
           <p>Add your courses and grades to see your progress, GPA and next step.</p>
-          <Link href="/onboarding" className={styles.cardLink}>
+          <Link href="/onboarding" className={styles.primary}>
             Set up your record
           </Link>
         </>
@@ -65,7 +86,7 @@ export default function AcademicsCard() {
           <p>Unable to load your progress.</p>
           <button
             type="button"
-            className={styles.cardLink}
+            className={styles.primary}
             onClick={() => {
               setLoad({ state: "loading" });
               setAttempt((n) => n + 1);
@@ -83,18 +104,39 @@ export default function AcademicsCard() {
 
 // The card's numbers once the audit and plan are loaded.
 function Progress({ audit, plan }: { audit: GraduationAudit; plan: StudyPlan }) {
-  const { earned_credits: earned, required_credits: required } = audit.credits;
+  const {
+    earned_credits: earned,
+    in_progress_credits: inProgress,
+    required_credits: required,
+  } = audit.credits;
   const { gpa, minimum, meets_minimum: meetsMinimum } = audit.gpa;
+  const remaining = Math.max(0, required - earned - inProgress);
+  const groupsLeft = audit.requirements.filter((group) => group.status !== "complete").length;
+
+  // A share of the degree as a CSS width.
+  const share = (credits: number) => `${required ? Math.min(100, (credits / required) * 100) : 0}%`;
 
   return (
     <>
-      <dl className={styles.facts}>
-        <div>
-          <dt>Degree progress</dt>
-          <dd>
-            {earned} <span>of {required} credits</span>
-          </dd>
+      <div className={styles.degree}>
+        <p className={styles.degreeTotal}>
+          <span>Degree progress</span>
+          <span>
+            <strong>{earned}</strong> of {required} credits
+          </span>
+        </p>
+        <div className={styles.bar} aria-hidden="true">
+          <span className={styles.barDone} style={{ width: share(earned) }} />
+          <span className={styles.barNow} style={{ width: share(inProgress) }} />
         </div>
+        <ul className={styles.legend}>
+          <li className={styles.legendDone}>Completed {earned}</li>
+          <li className={styles.legendNow}>In progress {inProgress}</li>
+          <li>Remaining {remaining}</li>
+        </ul>
+      </div>
+
+      <dl className={styles.stats}>
         <div>
           <dt>Cumulative GPA</dt>
           <dd>{gpa?.toFixed(2) ?? "–"}</dd>
@@ -102,19 +144,31 @@ function Progress({ audit, plan }: { audit: GraduationAudit; plan: StudyPlan }) 
             <dd className={styles.warning}>Below the {minimum.toFixed(2)} minimum</dd>
           )}
         </div>
+        <div>
+          <dt>Requirements left</dt>
+          <dd>
+            {groupsLeft} {groupsLeft === 1 ? "group" : "groups"}
+          </dd>
+        </div>
       </dl>
-      <progress
-        className={styles.progress}
-        value={Math.min(earned, required)}
-        max={required}
-        aria-label="Credits completed"
-      />
-      <p>
-        <strong>Next step:</strong> {nextStep(plan)}.
-      </p>
-      <Link href="/academics" className={styles.cardLink}>
-        Open my audit
-      </Link>
+
+      <div className={styles.nextStep}>
+        <span className={styles.nextIcon}>
+          <Icon name="arrow" size={13} />
+        </span>
+        <p>
+          <strong>Next step:</strong> {nextStep(plan)}
+        </p>
+      </div>
+
+      <div className={styles.actions}>
+        <Link href="/academics" className={styles.primary}>
+          Open graduation audit
+        </Link>
+        <Link href="/academics/what-if" className={styles.secondary}>
+          Try a what-if plan
+        </Link>
+      </div>
     </>
   );
 }

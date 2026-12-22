@@ -22,6 +22,8 @@ type HistoryListProps = {
   onOpenConversation: (conversationId: number) => void;
   // Changes after each saved answer, so the list reloads and shows the new or moved chat.
   refreshKey?: number;
+  // Show only this many chats, as plain titles.
+  limit?: number;
 };
 
 function describeError(error: unknown): string {
@@ -36,6 +38,7 @@ export default function HistoryList({
   activeConversationId,
   onOpenConversation,
   refreshKey = 0,
+  limit,
 }: HistoryListProps) {
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [state, setState] = useState<LoadState>("loading");
@@ -45,7 +48,7 @@ export default function HistoryList({
   useEffect(() => {
     const controller = new AbortController();
 
-    listConversations({ limit: 50 }, controller.signal)
+    listConversations({ limit: limit ?? 50 }, controller.signal)
       .then((history) => {
         if (controller.signal.aborted) return;
         setConversations(history.conversations);
@@ -59,7 +62,7 @@ export default function HistoryList({
       });
 
     return () => controller.abort();
-  }, [attempt, refreshKey]);
+  }, [attempt, refreshKey, limit]);
 
   function handleRetry() {
     setState("loading");
@@ -106,9 +109,11 @@ export default function HistoryList({
               <span className={styles.title} title={conversation.title}>
                 {conversation.title}
               </span>
-              <span className={styles.mode} data-mode={conversation.mode}>
-                {MODE_LABELS[conversation.mode]}
-              </span>
+              {!limit && (
+                <span className={styles.mode} data-mode={conversation.mode}>
+                  {MODE_LABELS[conversation.mode]}
+                </span>
+              )}
             </button>
           </li>
         );

@@ -1,85 +1,79 @@
 import Link from "next/link";
 
+import Icon, { type IconName } from "@/components/Icon";
 import UniMindBrand from "@/components/UniMindBrand";
+import type { Profile } from "@/lib/profile";
 import HistoryList from "./HistoryList";
-import StudentAvatar from "./StudentAvatar";
 import styles from "./ChatSidebar.module.css";
+
+type Page = "home" | "chat" | "academics" | "procedures";
 
 type ChatSidebarProps = {
   onSignOut: () => void;
-  // The page the student is on; recent chats show on the chat page only.
-  current?: "home" | "chat" | "academics" | "procedures";
+  profile: Profile | null;
+  // The page the student is on.
+  current?: Page;
+  // Recent chats show only on pages that can open one.
   onOpenConversation?: (conversationId: number) => void;
   activeConversationId?: number | null;
   historyRefreshKey?: number;
-  studentId: string;
-  name: string | null;
-  studentNo: string | null;
+  recentLimit?: number;
 };
 
+const PAGES: { page: Page; href: string; label: string; icon: IconName }[] = [
+  { page: "home", href: "/home", label: "Home", icon: "home" },
+  { page: "chat", href: "/chat", label: "Ask UniMind", icon: "chat" },
+  { page: "academics", href: "/academics", label: "My Academics", icon: "academics" },
+  { page: "procedures", href: "/procedures", label: "University Procedures", icon: "document" },
+];
+
 // First and last name only, so a long full name fits the sidebar ("Hassan Medhat").
-function shortName(name: string | null): string {
+function shortName(name: string | null | undefined): string {
   const parts = name?.trim().split(/\s+/) ?? [];
-  if (!parts.length || !parts[0]) return "Student";
+  if (!parts[0]) return "Student";
   return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1]}` : parts[0];
 }
 
-// The app's sidebar: navigation, recent chats on the chat page, and the student's profile.
+// The initials of the short name ("HM").
+function initials(name: string): string {
+  return name
+    .split(" ")
+    .map((part) => Array.from(part)[0])
+    .join("")
+    .toUpperCase();
+}
+
+// The app's sidebar: navigation, recent chats, and the student's profile.
 export default function ChatSidebar({
   onSignOut,
+  profile,
   current = "chat",
   onOpenConversation,
   activeConversationId = null,
   historyRefreshKey,
-  studentId,
-  name,
-  studentNo,
+  recentLimit,
 }: ChatSidebarProps) {
+  const name = shortName(profile?.name);
+
   return (
     <aside className={styles.sidebar}>
       <div className={styles.brand}>
         <UniMindBrand />
       </div>
 
-      <nav
-        className={styles.navigation}
-        aria-label="Main navigation"
-      >
-        <Link
-          href="/home"
-          className={current === "home" ? styles.active : undefined}
-          aria-current={current === "home" ? "page" : undefined}
-        >
-          Home
-          {current === "home" && <span className={styles.activeDot} />}
-        </Link>
-
-        <Link
-          href="/chat"
-          className={current === "chat" ? styles.active : undefined}
-          aria-current={current === "chat" ? "page" : undefined}
-        >
-          Ask UniMind
-          {current === "chat" && <span className={styles.activeDot} />}
-        </Link>
-
-        <Link
-          href="/academics"
-          className={current === "academics" ? styles.active : undefined}
-          aria-current={current === "academics" ? "page" : undefined}
-        >
-          My Academics
-          {current === "academics" && <span className={styles.activeDot} />}
-        </Link>
-
-        <Link
-          href="/procedures"
-          className={current === "procedures" ? styles.active : undefined}
-          aria-current={current === "procedures" ? "page" : undefined}
-        >
-          University Procedures
-          {current === "procedures" && <span className={styles.activeDot} />}
-        </Link>
+      <nav className={styles.navigation} aria-label="Main navigation">
+        {PAGES.map(({ page, href, label, icon }) => (
+          <Link
+            key={page}
+            href={href}
+            className={current === page ? styles.active : undefined}
+            aria-current={current === page ? "page" : undefined}
+          >
+            <Icon name={icon} />
+            <span>{label}</span>
+            {current === page && <span className={styles.activeDot} />}
+          </Link>
+        ))}
       </nav>
 
       {onOpenConversation && (
@@ -89,27 +83,34 @@ export default function ChatSidebar({
             activeConversationId={activeConversationId}
             onOpenConversation={onOpenConversation}
             refreshKey={historyRefreshKey}
+            limit={recentLimit}
           />
         </section>
       )}
 
-      <div className={styles.profile}>
-        <StudentAvatar seed={studentId} size={40} />
-
-        <div className={styles.profileDetails}>
-          <strong className={styles.profileName} title={name ?? undefined}>
-            {shortName(name)}
-          </strong>
-          {studentNo && <span className={styles.profileId}>ID {studentNo}</span>}
-
-          <button
-            type="button"
-            onClick={onSignOut}
-            className={styles.signOut}
-          >
-            Sign out
-          </button>
+      <div className={styles.footer}>
+        <div className={styles.profile}>
+          <span className={styles.initials} aria-hidden="true">
+            {initials(name)}
+          </span>
+          <div className={styles.profileDetails}>
+            <strong title={profile?.name ?? undefined}>{name}</strong>
+            {profile?.program ? (
+              <span>
+                {profile.program} · {profile.curriculum_version}
+              </span>
+            ) : (
+              profile?.student_no && <span>ID {profile.student_no}</span>
+            )}
+            {profile?.record_source === "sample" && (
+              <span className={styles.sampleBadge}>Sample record</span>
+            )}
+          </div>
         </div>
+        <button type="button" onClick={onSignOut} className={styles.signOut}>
+          <Icon name="signOut" size={16} />
+          Sign out
+        </button>
       </div>
     </aside>
   );

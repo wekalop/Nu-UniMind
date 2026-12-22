@@ -67,7 +67,7 @@ export default function AcademicsCard() {
         id="academics-heading"
         icon="academics"
         title="My Academics"
-        subtitle="Advising, graduation audit and what-if plans"
+        subtitle="Your progress, GPA and graduation audit"
       />
 
       {load.state === "loading" && <p role="status">Loading your progress…</p>}
@@ -165,8 +165,8 @@ function Progress({ audit, plan }: { audit: GraduationAudit; plan: StudyPlan }) 
         <Link href="/academics" className={styles.primary}>
           Open graduation audit
         </Link>
-        <Link href="/academics/what-if" className={styles.secondary}>
-          Try a what-if plan
+        <Link href="/chat" className={styles.secondary}>
+          Ask about my progress
         </Link>
       </div>
     </>

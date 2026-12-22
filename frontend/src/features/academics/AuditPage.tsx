@@ -173,7 +173,7 @@ export default function AuditPage() {
     : 0;
 
   return (
-    <AcademicsShell tab="audit">
+    <AcademicsShell>
       {load.state === "loading" && (
         <p className={styles.status} role="status">
           Loading your audit…
@@ -247,7 +247,6 @@ export default function AuditPage() {
               <p className={styles.cardNumber}>
                 {complete} <span>of {groups.length}</span>
               </p>
-              <Link href="/academics/what-if">See when you graduate</Link>
             </div>
           </section>
 

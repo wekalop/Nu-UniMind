@@ -136,9 +136,6 @@ export default function HomeDashboard() {
                 </button>
               </li>
             ))}
-            <li>
-              <Link href="/academics/what-if">What if I postpone a course?</Link>
-            </li>
           </ul>
         </section>
 

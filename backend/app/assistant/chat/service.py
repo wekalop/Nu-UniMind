@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.assistant.chat.record import record_text
 from app.assistant.chat.schemas import (
     ChatRequest,
     ChatResponse,
@@ -29,6 +30,7 @@ from app.core.logging import request_id_var
 from app.db.conversation_repository import ConversationRepository
 from app.db.models import Conversation, Student
 from app.db.student_repository import StudentCourseData, StudentRepository
+from app.planner.service import get_plan
 
 logger = logging.getLogger(__name__)
 
@@ -177,9 +179,16 @@ def _save(
     return response.model_copy(update={"conversation_id": conversation_id})
 
 
-# The context for this question: the student's record in Academic mode only.
+# The context for this question, in Academic mode only: who the student is, plus their GPA,
+# credits, requirements and plan. Docs mode never reads the record.
 def _context(db: Session, student_id: str, request: ChatRequest) -> StudentContext:
-    return student_context(db, student_id) if request.mode == "academic" else pipeline.NO_RECORD
+    if request.mode != "academic":
+        return pipeline.NO_RECORD
+    context = student_context(db, student_id)
+    if not context.has_record:
+        return context
+    record = record_text(get_audit(db, student_id), get_plan(db, student_id))
+    return context.model_copy(update={"record": record})
 
 
 def _graduation_credit_answer(

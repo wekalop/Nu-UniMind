@@ -436,6 +436,47 @@ def test_academic_uses_the_student_context(fake):
     assert prompts[0].startswith(f"Student: {student.description}")
 
 
+RECORD = pipeline.NO_RECORD.model_copy(
+    update={"has_record": True, "record": "Cumulative GPA: 3.21 over 60 graded credits"}
+)
+
+
+# The record reaches the Academic prompt, and never the Docs prompt.
+def test_only_academic_prompts_have_the_record(fake):
+    _, prompts = fake(PASSAGES)
+
+    pipeline.answer("What is my GPA?", "academic", RECORD)
+    pipeline.answer("What is my GPA?", "docs", RECORD)
+
+    assert "Academic record:\nCumulative GPA: 3.21" in prompts[0]
+    assert all("3.21" not in prompt for prompt in prompts[2:])
+
+
+# An answer from the record cites no passage but still gets its card and follow-ups.
+def test_record_answer_without_citations_gets_a_card(fake):
+    fake(PASSAGES, reply="Yes, your record shows CSCI 101.", answer_card=card(verdict="yes"))
+
+    response = pipeline.answer("Have I finished CSCI 101?", "academic", RECORD)
+
+    assert response.sources == []
+    assert response.structured.verdict == "yes"
+    assert (response.structured.checks[0].status, response.structured.checks[0].sources) == (
+        "met",
+        [],
+    )
+    assert response.suggestions
+
+
+# With no passage found, the record can still answer in Academic mode, streamed or not.
+def test_record_answers_when_no_passage_is_found(fake, monkeypatch):
+    fake([], reply="Your GPA is 3.21.")
+    monkeypatch.setattr(pipeline.llm, "stream", lambda *args: iter(["Your GPA is 3.21."]))
+
+    assert pipeline.answer("My GPA?", "academic", RECORD).answer == "Your GPA is 3.21."
+    assert list(pipeline.stream("My GPA?", "academic", RECORD))[-1].answer == "Your GPA is 3.21."
+    assert pipeline.answer("My GPA?", "docs", RECORD).answer == pipeline.NOT_FOUND["docs"]
+
+
 # With a record, a check can be met or missing; without one it stays pending.
 @pytest.mark.parametrize(("has_record", "status"), [(True, "met"), (False, "pending")])
 def test_check_status_depends_on_the_record(fake, has_record, status):

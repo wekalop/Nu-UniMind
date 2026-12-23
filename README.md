@@ -132,6 +132,8 @@ Deploying a given environment:
 docker compose -f docker-compose.yml --env-file .env.staging up -d --build
 ```
 
+The live server (HTTPS, settings, automatic deployment): [docs/deployment.md](docs/deployment.md).
+
 Full workflow, naming rules and review rotation: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Quality checks

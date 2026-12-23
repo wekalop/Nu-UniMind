@@ -1,0 +1,54 @@
+name: Deploy
+
+# Updates the live server after CI passes on `main`. Setup: docs/deployment.md.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # "Run workflow" button, for example after the server was stopped.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time. A running one is never cancelled halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to the live server
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # Skipped until the DEPLOY_HOST variable is set. `event == 'push'` keeps out pull requests
+    # from forks whose branch is also called `main`.
+    if: >-
+      vars.DEPLOY_HOST != '' && (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      )
+    env:
+      HOST: ${{ vars.DEPLOY_HOST }}
+      # The commit that CI tested.
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key)
+          echo "$HOST $HOST_KEY" > ~/.ssh/known_hosts
+
+      - name: Build and start this version
+        run: |
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ServerAliveInterval=30 "azureuser@$HOST" \
+            "cd ~/unimind && git fetch --quiet origin && git checkout --quiet --detach $SHA && bash deploy/deploy.sh"
+
+      - name: Check the live site
+        run: |
+          curl --fail --silent --show-error --retry 10 --retry-delay 5 --retry-all-errors "https://$HOST/api/health/ready"
+          curl --fail --silent --show-error --output /dev/null "https://$HOST/"

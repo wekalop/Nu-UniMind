@@ -1,7 +1,7 @@
 # Base stack, shared by every environment.
 #   Local dev:   docker compose up --build                (also loads docker-compose.override.yml)
 #   Staging:     docker compose -f docker-compose.yml --env-file .env.staging up -d --build
-#   Production:  docker compose -f docker-compose.yml --env-file .env.production up -d --build
+#   Production:  see docs/deployment.md            (adds docker-compose.prod.yml)
 
 name: unimind
 

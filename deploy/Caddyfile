@@ -1,0 +1,11 @@
+# One address for the whole app: /api goes to FastAPI, everything else to Next.js.
+# The prefix is needed because /chat, /procedures and /admin exist in both.
+{$SITE_ADDRESS} {
+	handle_path /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

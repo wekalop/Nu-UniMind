@@ -86,6 +86,20 @@ def _standalone(question: str, history: Sequence[Turn]) -> str:
     return lines[0].strip().strip('"') if lines and lines[0].strip() else question
 
 
+# Who is asking, for the prompts: Academic mode only, with the record when there is one.
+def _about(mode: Mode, student: StudentContext) -> str | None:
+    if mode != "academic":
+        return None
+    if student.record is None:
+        return student.description
+    return f"{student.description}\n\nAcademic record:\n{student.record}"
+
+
+# Whether the student's own record can answer when the documents have nothing.
+def _has_record_text(mode: Mode, student: StudentContext) -> bool:
+    return mode == "academic" and student.record is not None
+
+
 # The message for the LLM; Academic mode also says who the student is, and a follow-up carries
 # the recent conversation and its rewritten form.
 def _prompt(
@@ -96,8 +110,7 @@ def _prompt(
     history: Sequence[Turn] = (),
     standalone: str | None = None,
 ) -> str:
-    about = student.description if mode == "academic" else None
-    return build_prompt(question, passages, about, history, standalone)
+    return build_prompt(question, passages, _about(mode, student), history, standalone)
 
 
 # A short, readable excerpt for a source card: the PDF's line wraps joined into spaces,
@@ -197,7 +210,8 @@ def _apply_card(
 
 
 # Cite the answer, then ask the LLM for its card and follow-up questions. The card is extra:
-# if that call fails, the answer is still returned, just without it.
+# if that call fails, the answer is still returned, just without it. An answer that cites nothing
+# gets one only when it can rest on the student's record.
 def _finish(
     question: str,
     mode: Mode,
@@ -206,13 +220,13 @@ def _finish(
     student: StudentContext,
 ) -> ChatResponse:
     response, cited = _cite(text, passages)
-    if not cited:
+    from_record = _has_record_text(mode, student)
+    if not cited and not from_record:
         return response
-    about = student.description if mode == "academic" else None
     try:
         card = llm.generate_json(
             card_system_prompt(mode),
-            build_card_prompt(question, response.answer, cited, about),
+            build_card_prompt(question, response.answer, cited, _about(mode, student)),
             AnswerCard,
         )
     except Exception:
@@ -232,7 +246,7 @@ def answer(
 ) -> ChatResponse:
     standalone = _standalone(question, history)
     passages = _search(standalone, mode, student)
-    if not passages:
+    if not passages and not _has_record_text(mode, student):
         return _not_found(mode)
     prompt = _prompt(question, mode, passages, student, history, standalone)
     text = _ask_llm(mode, prompt)
@@ -250,7 +264,7 @@ def stream(
 ) -> Iterator[str | ChatResponse]:
     standalone = _standalone(question, history)
     passages = _search(standalone, mode, student)
-    if not passages:
+    if not passages and not _has_record_text(mode, student):
         yield _not_found(mode)
         return
     parts: list[str] = []

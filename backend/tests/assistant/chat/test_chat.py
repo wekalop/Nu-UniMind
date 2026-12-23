@@ -407,6 +407,13 @@ def test_academic_mode_uses_the_students_record(chat, answers, catalog, monkeypa
         "BSc Testing student, 2024 curriculum (Sample record). Courses: "
         "TST 101 Testing I (B+, Fall 2024); TST 102 Testing II (in progress, Spring 2025)"
     )
+    assert "Cumulative GPA: 3.30 over 3 graded credits" in academic.record
+    assert "Credits: 3 earned of" in academic.record
+    assert "Registration limit at this GPA: 18 credits" in academic.record
+    assert "TST 101 Testing I (3 cr, B+, Fall 2024)" in academic.record
+    assert "  TST: passed: TST 101 Testing I. in progress: TST 102 Testing II" in academic.record
+    assert "sample record" in academic.record
+    assert chat.student.credentials.email not in academic.record
     assert docs is pipeline.NO_RECORD
 
 

@@ -8,13 +8,12 @@ import { useStudent } from "@/lib/useStudent";
 import styles from "./academics.module.css";
 
 type AcademicsShellProps = {
-  tab: "audit" | "what-if";
   children: ReactNode;
 };
 
-// The My Academics frame: sidebar, heading, and the Graduation audit / What-if plans tabs.
+// The My Academics frame: sidebar and heading.
 // Signed-out visitors go to sign in, and a student without a profile goes to set it up.
-export default function AcademicsShell({ tab, children }: AcademicsShellProps) {
+export default function AcademicsShell({ children }: AcademicsShellProps) {
   const { token, profile, signOut } = useStudent();
 
   if (!token) return null;
@@ -42,18 +41,9 @@ export default function AcademicsShell({ tab, children }: AcademicsShellProps) {
               <h1>My Academics</h1>
             </div>
             <Link href="/chat" className={styles.askButton}>
-              {tab === "audit" ? "Ask about this audit" : "Ask about this plan"}
+              Ask about this audit
             </Link>
           </div>
-
-          <nav className={styles.tabs} aria-label="My Academics views">
-            <Link href="/academics" aria-current={tab === "audit" ? "page" : undefined}>
-              Graduation audit
-            </Link>
-            <Link href="/academics/what-if" aria-current={tab === "what-if" ? "page" : undefined}>
-              What-if plans
-            </Link>
-          </nav>
         </header>
 
         {children}

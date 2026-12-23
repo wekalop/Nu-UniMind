@@ -9,8 +9,6 @@ export type AuditCourse = components["schemas"]["AuditCourse"];
 export type AuditStatus = RequirementAudit["status"];
 export type StudyPlan = components["schemas"]["StudyPlan"];
 export type PlanTerm = components["schemas"]["PlanTerm"];
-export type WhatIfChange = components["schemas"]["WhatIfChange"];
-export type WhatIfResult = components["schemas"]["WhatIfResult"];
 
 // GET /me/audit: the signed-in student's graduation audit.
 export async function getAudit(): Promise<GraduationAudit> {
@@ -20,14 +18,6 @@ export async function getAudit(): Promise<GraduationAudit> {
 // GET /me/plan: the remaining courses laid out term by term.
 export async function getPlan(): Promise<StudyPlan> {
   return apiFetch<StudyPlan>("/me/plan");
-}
-
-// POST /me/plan/what-if: the plan with the changes applied, next to the plan without them.
-export async function whatIf(changes: WhatIfChange[]): Promise<WhatIfResult> {
-  return apiFetch<WhatIfResult>("/me/plan/what-if", {
-    method: "POST",
-    body: JSON.stringify({ changes }),
-  });
 }
 
 const SEASONS = ["Spring", "Summer", "Fall"];

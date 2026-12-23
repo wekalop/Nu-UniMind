@@ -31,7 +31,9 @@ class Turn(BaseModel):
 
 # Who is asking, for Academic mode: the bylaw search scope, a line for the prompt, and
 # whether the line includes the student's courses (only then can a check be met or missing).
+# `record` is their GPA, credits, requirements and plan as text, when it could be worked out.
 class StudentContext(BaseModel):
     scope: dict[str, str]
     description: str
     has_record: bool
+    record: str | None = None

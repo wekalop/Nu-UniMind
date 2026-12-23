@@ -7,24 +7,30 @@ flowchart LR
     S[Student browser] -->|HTTPS + JWT| W[frontend: Next.js]
     W -->|"POST /chat { mode, question }"| C[chat]
     C --> AU[auth: verify token]
+    C -->|academic mode only| AP[audit and planner: GPA, requirements, plan]
+    AP --> DB[(PostgreSQL)]
     C --> R[rag: RAG pipeline]
-    R -->|academic mode only| DB[(PostgreSQL)]
     R --> VS[vector: VectorStore]
     VS --> V[(Vector DB)]
     R -->|answer from given context only| L[LLM API]
-    C -->|save message| DB
+    C -->|read the record, save messages| DB
 ```
 
-One FastAPI app, split into modules by folder. No microservices, no queues.
+One FastAPI app, split into modules by folder. No microservices, no queues. The other diagrams are in
+[diagrams.md](diagrams.md).
 
 | Module | Responsibility |
 |---|---|
 | `auth/` | Registration with emailed codes, `POST /auth/login`, JWT issue and verification, own-record rule |
 | `assistant/chat/` | `POST /chat`, streaming and saving messages |
-| `conversations/` | `GET /conversations` and `GET /conversations/{id}`: the student's own chats with messages and sources |
+| `conversations/` | `GET /conversations` and `GET /conversations/{id}`, plus `PATCH` (rename) and `DELETE`: the student's own chats with messages and sources; compact titles are generated from the first question |
 | `catalog/` | Faculties, majors and courses for onboarding |
 | `records/` | The student's self-entered record |
-| `assistant/rag/` | `RagPipeline.answer(question, mode, student_id)` with the Academic and Docs branches |
+| `audit/` | The graduation audit: GPA, credits and requirement groups |
+| `planner/` | The estimated study plan, built from the audit |
+| `procedures/` | The University Procedures list and guides |
+| `admin/` | Administrator sign-in and student accounts |
+| `assistant/rag/` | `answer(question, mode, student, history)` with the Academic and Docs branches |
 | `db/` | PostgreSQL models, session, migrations, `StudentRepository` |
 | `assistant/vector/` | `VectorStore.search(kind, query, filters)` and `ingest(file, metadata)` over the Vector DB |
 
@@ -85,11 +91,39 @@ use case, sequence and class diagrams.
 - Protected routes take `Authorization: Bearer <token>` and read the student id with
   `get_current_student_id` from `app/auth/dependencies.py` (KAN-16). Missing, forged and expired
   tokens get 401.
-- `POST /chat` still returns a fixed answer with sources per mode.
+- `POST /chat` calls the RAG pipeline and returns an answer with sources per mode.
+  Add `"stream": true` to the request body for Phase 1 backend streaming.
 - The catalog has one faculty, one major and a few courses. Saving a record echoes it back.
 
 After changing an endpoint, run `python scripts/export_openapi.py` from `backend/`. A test fails if
 the file and the API drift apart.
+
+### Phase 1 streaming
+
+Send an authenticated `POST /chat` with
+`{"mode":"academic","question":"Machine Learning prerequisites","stream":true}`.
+The response is Server-Sent Events (`text/event-stream`):
+
+- `delta`: JSON `{"text":"..."}` containing each text chunk as Gemini produces it.
+- `done`: JSON containing the complete `answer` and `sources` in the existing response shape.
+  Replace the accumulated draft with this answer: the pipeline finalizes citation numbers here.
+- `error`: JSON containing `error.code`, `error.message`, and `error.request_id`.
+  Stop reading and show the failure; the partial draft is incomplete. There is no `done` event.
+
+Flow: verify token → retrieve passages → stream Gemini text → finalize citations → send `done`.
+With no passages, only `done` is sent with the existing not-found answer. Once streaming starts,
+HTTP status is 200, so failures use the `error` event. Authentication and validation still use
+normal HTTP errors. The frontend must read the POST response using `fetch`; `EventSource`
+does not send this JSON body or bearer header. The chat UI reads these events and updates one
+assistant message as text arrives, then replaces it with the final answer and source cards.
+Failed or interrupted streams discard the incomplete draft. Leaving chat or signing out aborts
+the active request; Send stays disabled until the request finishes.
+The history sidebar loads `GET /conversations`, and selecting a row opens
+`GET /conversations/{id}` into the same message list with its source cards. A live chat saves each
+answered question in PostgreSQL and sends its `conversation_id` with follow-ups so they stay in the
+same conversation. A reopened saved conversation remains read-only in the chat screen, so sending
+a question from it starts a new chat. Failed history, open and chat requests show a clear message
+with a user-triggered retry; there are no background timers or queues.
 
 ## Environments
 

@@ -5,16 +5,19 @@ This is the only module that reads environment variables. Everything else import
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_JWT_SECRET = "dev-only-change-me"
+# Source checkout: repo/.env. Docker receives settings through Compose, without a file.
+ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
     # App
     app_name: str = "UniMind API"
@@ -33,6 +36,10 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
 
+    # Admin pages (/admin). One admin account, not a student. An empty password turns it off.
+    admin_username: str = "admin"
+    admin_password: SecretStr = SecretStr("")
+
     # Email (SMTP with STARTTLS). Empty SMTP_HOST writes emails to the log instead.
     smtp_host: str = ""
     smtp_port: int = 587
@@ -41,11 +48,16 @@ class Settings(BaseSettings):
     smtp_from: str = "UniMind <no-reply@unimind.local>"
 
     # LLM and embeddings
-    llm_provider: str = ""
-    llm_model: str = ""
+    llm_provider: str = "gemini"
+    llm_model: str = "gemini-2.5-flash"
     llm_api_key: SecretStr = SecretStr("")
-    embedding_model: str = ""
-    embedding_dim: int = 1536
+    embedding_model: str = "intfloat/multilingual-e5-small"
+    embedding_dim: int = 384
+
+    # Vector DB
+    vector_db_url: str = ""
+    vector_db_api_key: SecretStr = SecretStr("")
+    vector_db_collection: str = "unimind_documents_onnx"
 
     @property
     def cors_origin_list(self) -> list[str]:

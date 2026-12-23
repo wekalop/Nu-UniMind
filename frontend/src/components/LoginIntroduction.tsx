@@ -10,7 +10,7 @@ const features = [
     icon: "m2 9 10-5 10 5-10 5L2 9Zm4 2v6l6 3 6-3v-6M22 9v7",
   },
   {
-    text: "Compare plans before you drop or postpone a course",
+    text: "Ask about your GPA, credits and progress",
     icon: "M6 3v12m0 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm0 0c0-6 12-3 12-9m0 0-3 3m3-3 3 3",
   },
   {

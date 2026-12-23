@@ -1,6 +1,6 @@
 # UniMind: project context
 
-UniMind is an AI university companion for students. A student registers with their university email, builds their academic record, picks an assistant, asks a question and gets a clear answer with its sources. It is a university team project (5 people). The project is done when every sub-task in `docs/user-stories.md` is done.
+UniMind is an AI university companion for students. A student registers with their university email, builds their academic record, picks an assistant, asks a question and gets a clear answer with its sources. It is a university team project (5 people). The project is done when every sub-task in `docs/user-stories.md` is done, except the ones marked Descoped.
 
 ## Product
 
@@ -16,7 +16,7 @@ The student chooses between two assistants with a button in the UI and can switc
 1. **Academic Assistant.** Answers questions about the student's own studies. It reads the student's self-entered record (program, curriculum version, courses, grades) and searches the bylaws that apply to that student, then answers from both.
 2. **Docs Assistant.** Answers questions about university procedures and document requests. It searches the procedure documents and answers from them.
 
-The button decides the mode, and each answer from `academic` or `docs` mode comes from that mode only. A third mode, `auto`, lets UniMind pick the sources itself and combine both in one answer (the cross-feature chat in the UI design).
+The button decides the mode, and each answer from `academic` or `docs` mode comes from that mode only.
 
 **Answer format:** a direct answer, followed by the sources it is based on. If the retrieved sources do not cover the question, the assistant says so instead of guessing.
 
@@ -25,9 +25,9 @@ The button decides the mode, and each answer from `academic` or `docs` mode come
 - Students can only access their own record. The `student_id` always comes from the verified token, never from the request body.
 - Source documents keep their version, effective date and program applicability.
 
-**Out of scope:** advisor and staff dashboards, automatic access to university records (records are entered by the student, or are sample records clearly labelled "Sample record"), submitting requests on the student's behalf, microservices, queues, and fine-tuning.
+**Out of scope:** `auto` mode, where UniMind picks the sources itself (KAN-61), editing the record after onboarding (KAN-55), answer feedback (KAN-60), the hardening sub-task, including general rate limiting (KAN-22), advisor and staff dashboards, automatic access to university records (records are entered by the student, or are sample records clearly labelled "Sample record"), submitting requests on the student's behalf, microservices, queues, and fine-tuning.
 
-**The whole product:** registration with email verification, login and password reset, onboarding with manual entry, transcript upload or a sample record, the Academic, Docs and auto modes with streaming answers and sources, conversation history, the Home dashboard, My Academics (graduation audit, what-if plans), the University Procedures pages, editing the record, and answer feedback.
+**The whole product:** registration with email verification, login and password reset, onboarding with manual entry, transcript upload or a sample record, the Academic and Docs modes with streaming answers and sources, conversation history, the Home dashboard, My Academics (graduation audit, what-if plans), and the University Procedures pages.
 
 **Data:** the catalog and bylaws of every faculty and major, starting with BSc Computer Science (2023 curriculum, about 30 courses with prerequisites); three sample records (on track, missing a prerequisite, close to graduating); and the procedure documents (transcript, enrollment certificate, withdrawal and the other services).
 
@@ -38,7 +38,7 @@ Next.js + React (frontend) · FastAPI (one app, modules by folder) · PostgreSQL
 **Chat flow (authoritative).** This is the source of truth for how a question is answered.
 
 1. **Sign in first.** New students register (`POST /auth/register/request-code`, `/verify`, `/password`); returning students use `POST /auth/login`. Both return a JWT, and nothing else works without a valid token.
-2. The UI has two buttons, **Academic Assistant** and **Docs Assistant**, and the student can switch between them at any time. Both call the same `POST /chat` endpoint with `{ mode: "academic" | "docs", question }` and run through the same RAG pipeline. Only `mode` differs. In `auto` mode the pipeline picks the sources itself.
+2. The UI has two buttons, **Academic Assistant** and **Docs Assistant**, and the student can switch between them at any time. Both call the same `POST /chat` endpoint with `{ mode: "academic" | "docs", question }` and run through the same RAG pipeline. Only `mode` differs.
 3. **Docs mode:** search the Vector DB for procedure documents, send the chunks to the LLM, return the answer with sources.
 4. **Academic mode:**
    1. Read the student's data from PostgreSQL using the `student_id` from the token (program, curriculum version, courses, grades).
@@ -65,6 +65,7 @@ Nu-UniMind/
 │  ├─ app/auth/             registration, login, JWT, own-record Hassan
 │  ├─ app/catalog/          faculties, majors, courses          Hassan
 │  ├─ app/records/          the student's self-entered record   Hassan
+│  ├─ app/procedures/       services catalog and guides        Hassan
 │  ├─ app/assistant/chat/   POST /chat                           Hassan
 │  ├─ app/conversations/    GET /conversations, history          Abdalla
 │  ├─ app/assistant/rag/    RAG pipeline: academic / docs modes Hassan
@@ -87,7 +88,7 @@ to every `*.env.example`. Raise `AppError` (from `app/core/errors.py`) for expec
 
 | Person | Role | Big task |
 |---|---|---|
-| Hassan | Backend, AI, frontend | Two stories. **Login, auth and chat pipeline:** repo setup, API contract with mock responses, `POST /auth/login`, token verification, own-record rule, `POST /chat`, RAG pipeline with mode routing, LLM client and prompt builder, streaming and saving, hardening; `auto` mode, graduation audit engine, what-if planner. **Registration, onboarding and student record:** registration with emailed codes and the email sender, verification codes table, catalog and record endpoints, their typed client, registration and onboarding screens, password reset, transcript upload screen, editing the record, answer feedback, and the Home, My Academics and University Procedures pages. |
+| Hassan | Backend, AI, frontend | Two stories. **Login, auth and chat pipeline:** repo setup, API contract with mock responses, `POST /auth/login`, token verification, own-record rule, `POST /chat`, RAG pipeline with mode routing, LLM client and prompt builder, streaming and saving, graduation audit engine, what-if planner. **Registration, onboarding and student record:** registration with emailed codes and the email sender, verification codes table, catalog and record endpoints, their typed client, registration and onboarding screens, password reset, transcript upload screen, and the Home, My Academics and University Procedures pages. |
 | Farha | AI, backend | Vector DB, retrieval and catalog extraction: choose and run the Vector DB, `VectorStore.search` stub then the real version with filters, bylaws and procedure guides, ingestion, tagging, embeddings, versioning, retrieval test set, extracting faculties, majors and courses from the bylaws, transcript parsing, the bylaws of every other program, procedures catalog data. |
 | Omar | Frontend | Login screen and two-assistant chat UI: Next.js shell and theme, login screen, token handling and protected routes, chat layout, assistant switch, streaming answers, source cards, loading and error states, phone layout and accessibility. |
 | Abdalla | Frontend, backend | Conversation history and API client: `GET /conversations` and `GET /conversations/{id}`, titles, rename and delete, OpenAPI contract and typed client with Omar, history sidebar, reopening a conversation, contract test. |
@@ -138,7 +139,7 @@ Each owner ships a **stub with the right shape first** (fixed data), so nobody w
 
 ## UI design (Nile University theme)
 
-Screens (UI design canvas): Sign in, Create account, Verify code, Create password, Set up your record (faculty → major → courses), Home, Chat with the Academic Assistant / Docs Assistant switch, Chat on a phone, My Academics (graduation audit, what-if plans), University Procedures (services, procedure detail), cross-feature chat.
+Screens (UI design canvas): Sign in, Create account, Verify code, Create password, Set up your record (faculty → major → courses), Home, Chat with the Academic Assistant / Docs Assistant switch, Chat on a phone, My Academics (graduation audit, what-if plans), University Procedures (services, procedure detail).
 
 | Token | Value | Use |
 |---|---|---|

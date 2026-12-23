@@ -1,0 +1,491 @@
+/* My Academics: graduation audit (UI design: Audit screen). */
+
+.layout {
+  display: flex;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--ground);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 24px;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 32px 44px 56px;
+}
+
+/* Header and tabs */
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.headingRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.headingRow h1 {
+  margin: 4px 0 0;
+  color: var(--navy);
+  font-size: 30px;
+  font-weight: 600;
+}
+
+.subtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.sampleBadge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--navy);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.askButton,
+.primaryLink,
+.askButton:hover,
+.primaryLink:hover,
+/* Shared bits */
+
+.status,
+.muted,
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.code {
+  color: var(--muted);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13px;
+}
+
+.pill {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill.complete {
+  background: var(--status-complete-bg);
+  color: var(--status-complete-fg);
+}
+
+.pill.in_progress {
+  background: var(--status-progress-bg);
+  color: var(--status-progress-fg);
+}
+
+.pill.remaining {
+  background: var(--status-remaining-bg);
+  color: var(--status-remaining-fg);
+}
+
+.pill.unresolved {
+  background: var(--status-unresolved-bg);
+  color: var(--status-unresolved-fg);
+}
+
+.empty,
+.errorBox,
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.empty h2 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.empty p,
+.errorBox p {
+  margin: 0;
+}
+
+.empty .primaryLink {
+  align-self: flex-start;
+}
+
+.errorBox {
+  border-color: var(--status-unresolved-bg);
+  color: var(--status-unresolved-fg);
+}
+
+.errorBox button {
+  align-self: flex-start;
+  min-height: var(--touch-target);
+  padding: 0 16px;
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Audit: summary cards */
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.creditsCard {
+  display: flex;
+  grid-column: span 2;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 24px;
+  border-radius: var(--radius-lg);
+  background: var(--navy);
+  color: var(--surface);
+}
+
+.creditsTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.creditsTop p {
+  margin: 0;
+  color: #c9d6ee;
+  font-size: 14px;
+}
+
+.creditsTop .bigNumber {
+  color: var(--surface);
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.bigNumber span,
+.cardNumber span {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.bigNumber span {
+  color: #c9d6ee;
+}
+
+.cardNumber span {
+  color: var(--muted);
+}
+
+.creditsCard .bar {
+  height: 12px;
+  background: #1c3778;
+}
+
+.creditsCard .barEarned {
+  background: var(--surface);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #c9d6ee;
+  font-size: 13px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.keyEarned,
+.keyProgress,
+.keyRemaining {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.keyEarned {
+  background: var(--surface);
+}
+
+.keyProgress {
+  background: var(--sky);
+}
+
+.keyRemaining {
+  border: 1.5px solid #8fa3c8;
+}
+
+.card {
+  gap: 6px;
+}
+
+.card p {
+  margin: 0;
+}
+
+.cardLabel {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.cardNumber {
+  color: var(--navy);
+  font-size: 30px;
+  font-weight: 600;
+}
+
+.good,
+.warning {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.good {
+  color: var(--status-complete-fg);
+}
+
+.warning {
+  color: var(--status-unresolved-fg);
+}
+
+.card a {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Audit: requirements */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.section h2 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.requirements {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.requirement + .requirement {
+  border-top: 1px solid var(--status-remaining-bg);
+}
+
+.requirement.flagged {
+  background: #fff9f4;
+}
+
+.requirementRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px 130px;
+  align-items: center;
+  gap: 16px;
+  min-height: var(--touch-target);
+  padding: 16px 20px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.requirementRow::-webkit-details-marker {
+  display: none;
+}
+
+.requirementRow > span:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.requirementRow .pill {
+  justify-self: end;
+}
+
+.requirementRow:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+
+.requirementName {
+  color: var(--navy);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.requirementName::after {
+  content: " ▸";
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.requirement[open] .requirementName::after {
+  content: " ▾";
+}
+
+.requirementSummary {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.bar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e6ebf2;
+}
+
+.barEarned {
+  background: var(--navy);
+}
+
+.barProgress {
+  background: var(--sky);
+}
+
+.requirementBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 20px 20px;
+}
+
+.courseColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.courseGroup h4 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.courseGroup ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.courseLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.courseDetail {
+  flex-shrink: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.courseDetail.passed {
+  color: var(--status-complete-fg);
+}
+
+.courseDetail.in_progress {
+  color: var(--status-progress-fg);
+}
+
+.courseDetail.failed {
+  color: var(--status-unresolved-fg);
+}
+
+.courseDetail.not_taken {
+  color: var(--status-remaining-fg);
+  font-weight: 500;
+}
+
+.source,
+.notice {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* Phone layout: the sidebar hides, as on the chat page. */
+
+@media (max-width: 800px) {
+  .layout > aside {
+    display: none;
+  }
+
+  .main {
+    padding: 20px 16px 40px;
+  }
+
+  .headingRow h1 {
+    font-size: 24px;
+  }
+
+  .creditsCard {
+    grid-column: auto;
+  }
+
+  .requirementRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .requirementRow .bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

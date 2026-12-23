@@ -1,0 +1,667 @@
+{
+  "program": {
+    "name": "BSc Artificial Intelligence"
+  },
+  "curriculum": {
+    "version": "2019"
+  },
+  "students": [
+    {
+      "student_no": "SAMPLE-ONTRACK",
+      "name": "Sample Student - On Track",
+      "record_source": "sample",
+      "enrollments": [
+        {
+          "code": "ENGL 001",
+          "term": "Fall 2024",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 100",
+          "term": "Fall 2024",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 111",
+          "term": "Fall 2024",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "PHYS 101",
+          "term": "Fall 2024",
+          "grade": "B",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 101",
+          "term": "Fall 2024",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 111",
+          "term": "Fall 2024",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "HUMA 101",
+          "term": "Fall 2024",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 112",
+          "term": "Spring 2025",
+          "grade": "B",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 113",
+          "term": "Spring 2025",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 112",
+          "term": "Spring 2025",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "ECEN 121",
+          "term": "Spring 2025",
+          "grade": "B",
+          "status": "completed"
+        },
+        {
+          "code": "ENGL 101",
+          "term": "Spring 2025",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "SSCI 101",
+          "term": "Spring 2025",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 211",
+          "term": "Fall 2025",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 221",
+          "term": "Fall 2025",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 207",
+          "term": "Fall 2025",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 212",
+          "term": "Fall 2025",
+          "grade": "B",
+          "status": "completed"
+        },
+        {
+          "code": "ENGL 102",
+          "term": "Fall 2025",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "HUMA 102",
+          "term": "Fall 2025",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 201",
+          "term": "Spring 2026",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 208",
+          "term": "Spring 2026",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 217",
+          "term": "Spring 2026",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "ENGL 201",
+          "term": "Spring 2026",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 222",
+          "term": "Spring 2026",
+          "grade": "B",
+          "status": "completed"
+        },
+        {
+          "code": "SSCI 102",
+          "term": "Spring 2026",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 301",
+          "term": "Fall 2026",
+          "grade": null,
+          "status": "in_progress"
+        },
+        {
+          "code": "CSCI 305",
+          "term": "Fall 2026",
+          "grade": null,
+          "status": "in_progress"
+        },
+        {
+          "code": "CSCI 311",
+          "term": "Fall 2026",
+          "grade": null,
+          "status": "in_progress"
+        },
+        {
+          "code": "CSCI 322",
+          "term": "Fall 2026",
+          "grade": null,
+          "status": "in_progress"
+        }
+      ],
+      "scenario": "on_track",
+      "scenario_note": "Completed prerequisites in order; currently taking the next expected term."
+    },
+    {
+      "student_no": "SAMPLE-MISSING-PREREQ",
+      "name": "Sample Student - Missing Prerequisite",
+      "record_source": "sample",
+      "enrollments": [
+        {
+          "code": "ENGL 001",
+          "term": "Fall 2024",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 100",
+          "term": "Fall 2024",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 111",
+          "term": "Fall 2024",
+          "grade": "C+",
+          "status": "completed"
+        },
+        {
+          "code": "PHYS 101",
+          "term": "Fall 2024",
+          "grade": "C",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 101",
+          "term": "Fall 2024",
+          "grade": "B-",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 111",
+          "term": "Fall 2024",
+          "grade": "B",
+          "status": "completed"
+        },
+        {
+          "code": "HUMA 101",
+          "term": "Fall 2024",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 112",
+          "term": "Spring 2025",
+          "grade": "C+",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 113",
+          "term": "Spring 2025",
+          "grade": "B-",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 112",
+          "term": "Spring 2025",
+          "grade": "B",
+          "status": "completed"
+        },
+        {
+          "code": "ECEN 121",
+          "term": "Spring 2025",
+          "grade": "C+",
+          "status": "completed"
+        },
+        {
+          "code": "ENGL 101",
+          "term": "Spring 2025",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "SSCI 101",
+          "term": "Spring 2025",
+          "grade": "B",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 211",
+          "term": "Fall 2025",
+          "grade": "C",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 221",
+          "term": "Fall 2025",
+          "grade": "B-",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 207",
+          "term": "Fall 2025",
+          "grade": "B",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 212",
+          "term": "Fall 2025",
+          "grade": "C+",
+          "status": "completed"
+        },
+        {
+          "code": "ENGL 102",
+          "term": "Fall 2025",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "HUMA 102",
+          "term": "Fall 2025",
+          "grade": "B",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 208",
+          "term": "Spring 2026",
+          "grade": "B-",
+          "status": "completed"
+        },
+        {
+          "code": "ENGL 201",
+          "term": "Spring 2026",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 222",
+          "term": "Spring 2026",
+          "grade": "C+",
+          "status": "completed"
+        },
+        {
+          "code": "SSCI 102",
+          "term": "Spring 2026",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 305",
+          "term": "Fall 2026",
+          "grade": null,
+          "status": "in_progress"
+        },
+        {
+          "code": "CSCI 311",
+          "term": "Fall 2026",
+          "grade": null,
+          "status": "in_progress"
+        },
+        {
+          "code": "CSCI 322",
+          "term": "Fall 2026",
+          "grade": null,
+          "status": "in_progress"
+        }
+      ],
+      "scenario": "missing_prerequisite",
+      "scenario_note": "CSCI 305 (in progress) requires CSCI 217, but CSCI 217 is not in the record."
+    },
+    {
+      "student_no": "SAMPLE-GRADUATING",
+      "name": "Sample Student - Close to Graduating",
+      "record_source": "sample",
+      "enrollments": [
+        {
+          "code": "ENGL 001",
+          "term": "Fall 2022",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 100",
+          "term": "Fall 2022",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 111",
+          "term": "Fall 2022",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "PHYS 101",
+          "term": "Fall 2022",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 101",
+          "term": "Fall 2022",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 111",
+          "term": "Fall 2022",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "HUMA 101",
+          "term": "Fall 2022",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 112",
+          "term": "Spring 2023",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 113",
+          "term": "Spring 2023",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 112",
+          "term": "Spring 2023",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "ECEN 121",
+          "term": "Spring 2023",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "ENGL 101",
+          "term": "Spring 2023",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "SSCI 101",
+          "term": "Spring 2023",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 211",
+          "term": "Fall 2023",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 221",
+          "term": "Fall 2023",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 207",
+          "term": "Fall 2023",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 212",
+          "term": "Fall 2023",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "ENGL 102",
+          "term": "Fall 2023",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "HUMA 102",
+          "term": "Fall 2023",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 201",
+          "term": "Spring 2024",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 208",
+          "term": "Spring 2024",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 217",
+          "term": "Spring 2024",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "ENGL 201",
+          "term": "Spring 2024",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "MATH 222",
+          "term": "Spring 2024",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "SSCI 102",
+          "term": "Spring 2024",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 301",
+          "term": "Fall 2024",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 305",
+          "term": "Fall 2024",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 311",
+          "term": "Fall 2024",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 322",
+          "term": "Fall 2024",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 122",
+          "term": "Fall 2024",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "HUMA 103",
+          "term": "Fall 2024",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 302",
+          "term": "Spring 2025",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 351",
+          "term": "Spring 2025",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 304",
+          "term": "Spring 2025",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 315",
+          "term": "Spring 2025",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "ENGL 202",
+          "term": "Spring 2025",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "COMM 401",
+          "term": "Spring 2025",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 411",
+          "term": "Fall 2025",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 331",
+          "term": "Fall 2025",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 313",
+          "term": "Fall 2025",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 363",
+          "term": "Fall 2025",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 461",
+          "term": "Fall 2025",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 390",
+          "term": "Fall 2025",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 412",
+          "term": "Spring 2026",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 431",
+          "term": "Spring 2026",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 455",
+          "term": "Spring 2026",
+          "grade": "A",
+          "status": "completed"
+        },
+        {
+          "code": "CSCI 482",
+          "term": "Spring 2026",
+          "grade": "B+",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 490",
+          "term": "Spring 2026",
+          "grade": "P",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 495",
+          "term": "Spring 2026",
+          "grade": "A-",
+          "status": "completed"
+        },
+        {
+          "code": "AIS 496",
+          "term": "Fall 2026",
+          "grade": null,
+          "status": "in_progress"
+        }
+      ],
+      "scenario": "close_to_graduating",
+      "scenario_note": "All requirements nearly complete; one final in-progress course remains."
+    }
+  ]
+}

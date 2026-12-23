@@ -12,11 +12,19 @@ dependencies = [
     "uvicorn[standard]>=0.30",
     "pydantic>=2.8",
     "pydantic-settings>=2.4",
+    "tzdata>=2024.1",
     "sqlalchemy>=2.0",
     "alembic>=1.13",
     "psycopg[binary]>=3.2",
     "pyjwt>=2.8",
     "bcrypt>=4.1",
+    "qdrant-client>=1.20,<2",
+    "fastembed>=0.9,<1",
+    "langchain-core>=1,<2",
+    "langchain-text-splitters>=1,<2",
+    "pypdf>=6,<7",
+    "python-bidi>=0.6,<1",
+    "google-genai>=3,<4",
 ]
 
 [project.optional-dependencies]

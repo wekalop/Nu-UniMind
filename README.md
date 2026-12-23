@@ -78,19 +78,30 @@ docker compose up --build
 | API docs (Swagger) | http://localhost:8000/docs |
 | Health (liveness) | http://localhost:8000/health |
 | Health (DB ready) | http://localhost:8000/health/ready |
+| Vector DB dashboard | http://localhost:6333/dashboard |
 
 All settings live in the root `.env`, which Docker Compose reads. The backend has no `.env` of
 its own: it always runs in its container, which applies the database migrations on startup.
 
+Transcript reminders appear in chat starting on 6 February for the previous year's Fall term,
+1 July for Spring, and 1 September for Summer, in Cairo time. Summer requires a recorded
+enrollment. The reminder clears once the student's report is saved. The upload flow and
+storage come from KAN-76.
+
 If `localhost` does not load on your machine, use `127.0.0.1` in the URLs above and set
 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` in `.env`.
+
+The assistant needs two things before it can answer: a Gemini key in `LLM_API_KEY`
+(free at aistudio.google.com), and the bylaws loaded once with the ingest command below.
+The first question after a rebuild is slow while the embedding model downloads.
 
 Useful commands while it runs:
 
 ```bash
 docker compose logs -f backend     # follow the API logs
 docker compose exec backend pytest # run the backend tests in the container
-docker compose down -v             # stop and delete the local database
+docker compose exec backend python -m scripts.ingest  # load the AI bylaws into the Vector DB
+docker compose down -v             # stop and delete the local database and Vector DB
 ```
 
 ### Run the frontend without Docker
@@ -144,6 +155,12 @@ The same checks run in CI on every pull request to `staging` and `main`.
 - Set `LOG_LEVEL=DEBUG` in `.env` to see SQL-level and request timing logs.
 - `docker compose logs -f backend` follows API logs; `docker compose exec db psql -U unimind` opens
   a database shell.
+
+
+## Backup and restore
+
+PostgreSQL backup/restore commands (local, staging, production) are documented in
+[`backend/scripts/README.md`](backend/scripts/README.md#backup-and-restore-postgresql).
 
 ## Team
 

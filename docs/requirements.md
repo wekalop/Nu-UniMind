@@ -150,7 +150,7 @@ measured. See NFR-14.
 | NFR-04 | The LLM receives the question, recent messages, source passages and, in Academic mode only, the student's program, courses, grades and progress. The app never adds the student's name, ID number or email. | `tests/assistant` | Done |
 | NFR-05 | Secrets are kept in environment settings, never in the repository. The API refuses to start on staging or production with the default token secret. | `tests/core/test_config.py` | Done |
 | NFR-06 | Repeated requests are limited, including sign-in attempts. | Only emailed codes are limited now | Descoped (KAN-22) |
-| NFR-07 | All traffic to the live site uses HTTPS. | Check after deployment | Planned |
+| NFR-07 | All traffic to the live site uses HTTPS. | Checked on the live site: valid certificate, `http` links switch to `https` | Done |
 
 ### 3.2 Performance and capacity
 
@@ -194,7 +194,7 @@ The app's own buttons and labels are in English only.
 | NFR-21 | The main screens have automated frontend tests. | None exist yet | Planned |
 | NFR-22 | Every response carries a request ID that also appears in the logs, so one request can be traced. | `tests/core` | Done |
 | NFR-23 | The whole system starts with one Docker Compose command. | `docker compose up -d --build` | Done |
-| NFR-24 | The app is deployed live, and a merge to `main` updates it automatically. | No deployment yet | Planned |
+| NFR-24 | The app is deployed live, and a merge to `main` updates it automatically. | `.github/workflows/deploy.yml`, [deployment.md](deployment.md) | Done |
 
 ## 4. Constraints and assumptions
 

@@ -131,6 +131,6 @@ with a user-triggered retry; there are no background timers or queues.
 |---|---|---|
 | Development | any work branch | `docker compose up` (base + override, hot reload) |
 | Staging | `staging` | `docker compose -f docker-compose.yml --env-file .env.staging up -d --build` |
-| Production | `main` | `docker compose -f docker-compose.yml --env-file .env.production up -d --build` |
+| Production | `main` | `docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production up -d --build`, see [deployment.md](deployment.md) |
 
 The API refuses to start on staging or production with the default JWT secret.

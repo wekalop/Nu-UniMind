@@ -3,6 +3,8 @@
 An AI university companion for students. A student logs in, picks an assistant, asks a question
 and gets a clear answer with its sources.
 
+**Live site:** <https://unimind-nu.spaincentral.cloudapp.azure.com>
+
 - **Academic Assistant**: answers questions about the student's own studies from their record and
   the bylaws that apply to them.
 - **Docs Assistant**: answers questions about university procedures and document requests.
@@ -131,6 +133,8 @@ Deploying a given environment:
 ```bash
 docker compose -f docker-compose.yml --env-file .env.staging up -d --build
 ```
+
+The live server (HTTPS, settings, automatic deployment): [docs/deployment.md](docs/deployment.md).
 
 Full workflow, naming rules and review rotation: [CONTRIBUTING.md](CONTRIBUTING.md).
 

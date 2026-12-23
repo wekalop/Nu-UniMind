@@ -7,15 +7,17 @@ flowchart LR
     S[Student browser] -->|HTTPS + JWT| W[frontend: Next.js]
     W -->|"POST /chat { mode, question }"| C[chat]
     C --> AU[auth: verify token]
+    C -->|academic mode only| AP[audit and planner: GPA, requirements, plan]
+    AP --> DB[(PostgreSQL)]
     C --> R[rag: RAG pipeline]
-    R -->|academic mode only| DB[(PostgreSQL)]
     R --> VS[vector: VectorStore]
     VS --> V[(Vector DB)]
     R -->|answer from given context only| L[LLM API]
-    C -->|save message| DB
+    C -->|read the record, save messages| DB
 ```
 
-One FastAPI app, split into modules by folder. No microservices, no queues.
+One FastAPI app, split into modules by folder. No microservices, no queues. The other diagrams are in
+[diagrams.md](diagrams.md).
 
 | Module | Responsibility |
 |---|---|
@@ -24,7 +26,11 @@ One FastAPI app, split into modules by folder. No microservices, no queues.
 | `conversations/` | `GET /conversations` and `GET /conversations/{id}`, plus `PATCH` (rename) and `DELETE`: the student's own chats with messages and sources; compact titles are generated from the first question |
 | `catalog/` | Faculties, majors and courses for onboarding |
 | `records/` | The student's self-entered record |
-| `assistant/rag/` | `RagPipeline.answer(question, mode, student_id)` with the Academic and Docs branches |
+| `audit/` | The graduation audit: GPA, credits and requirement groups |
+| `planner/` | The estimated study plan, built from the audit |
+| `procedures/` | The University Procedures list and guides |
+| `admin/` | Administrator sign-in and student accounts |
+| `assistant/rag/` | `answer(question, mode, student, history)` with the Academic and Docs branches |
 | `db/` | PostgreSQL models, session, migrations, `StudentRepository` |
 | `assistant/vector/` | `VectorStore.search(kind, query, filters)` and `ingest(file, metadata)` over the Vector DB |
 

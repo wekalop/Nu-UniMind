@@ -2,7 +2,7 @@
 
 PostgreSQL holds the faculty and course catalog, student accounts and records, and saved chats.
 The tables are defined in `backend/app/db/models/` and created by the Alembic migration in
-`backend/app/db/migrations/versions/`. The editable diagram is `docs/SWE_Project.drawio`.
+`backend/app/db/migrations/versions/`.
 
 ## Diagram
 
@@ -23,6 +23,7 @@ erDiagram
     curricula |o--o{ students : "followed by"
     students ||--|| student_credentials : "logs in with"
     students ||--o{ enrollments : has
+    students ||--o{ transcript_terms : "has printed totals"
     courses ||--o{ enrollments : "taken as"
     students ||--o{ conversations : has
     conversations ||--o{ messages : contains
@@ -112,6 +113,15 @@ erDiagram
         string term
         string grade "empty while in progress"
         string status
+        float reported_credits "from a grades report"
+    }
+    transcript_terms {
+        int student_id PK, FK
+        string term PK
+        float attempted_credits
+        float earned_credits
+        float term_gpa
+        float overall_gpa
     }
     conversations {
         int id PK
@@ -148,6 +158,7 @@ erDiagram
 | `student_credentials` | Login email and password hash, kept apart so `getStudentData` never reads a hash |
 | `verification_codes` | The pending 6-digit code for an email during registration or password reset, stored as a hash, with its expiry and wrong tries. Not linked to `students`, because it exists before the account does. |
 | `enrollments` | One row for each course a student took, is taking or withdrew from |
+| `transcript_terms` | The totals printed on an uploaded grades report for each term, including the GPA |
 | `conversations` | One saved chat, with its mode (`academic`, `docs` or `auto`) |
 | `messages` | The messages of a chat, with the sources shown as source cards |
 
@@ -191,24 +202,19 @@ review or to seed another curriculum, use `scripts.extract_catalog` from `backen
 lists source pages and cases requiring review. The schema stores mandatory prerequisite links.
 See [the script instructions](../backend/scripts/README.md) for commands and shared-course limits.
 
-## Differences from the class diagram
+## How the tables relate to the class diagram
 
-`docs/diagrams.md` shows `email` and `passwordHash` on `Student`. The user story (sub-task 4) asks for a
-separate credentials table, so they live in `student_credentials`. Other differences:
+The data classes in [diagrams.md](diagrams.md#51-data) follow these tables. The class diagram leaves
+out ids and a few columns, and simplifies these points:
 
-- `Curriculum ↔ Course "includes"` is the table `curriculum_courses`. It also carries the
-  requirement group and the credit hours, which the diagram does not show.
-- The diagram gives `Course` its `credits`, and links `Course` to `Course` for prerequisites.
-  Credit hours and both ends of a prerequisite link are per curriculum, so they live in
-  `curriculum_courses` and `course_prerequisites` (`curriculum_id` included).
-- `requirements` is new. The graduation audit needs the groups, and the catalog does not provide them yet.
-- The diagram has no elective rules. The bylaws state choices the requirement groups cannot express
-  (4 credits from three courses, choose 1, 6 credits plus two compulsory courses, any `NSCI`
-  course), so `elective_groups`, `elective_group_courses` and `elective_group_prefixes` carry them.
+- "needs first" between two `CurriculumCourse` objects is the table `course_prerequisites`. Both ends
+  belong to the same curriculum.
+- "accepts" between `ElectiveGroup` and `CurriculumCourse` is the table `elective_group_courses`. A
+  group can also accept any course with a given code prefix, stored in `elective_group_prefixes`.
 - `students.name`, `curriculum_id` and `record_source` are empty at registration, because the
   student only gives a username and a password. They fill in during onboarding.
-- `student_no` (the university number) is optional. Registration does not ask for it.
-- `verification_codes` comes from a second migration (`add verification codes`), owned by Hassan's registration work.
+- `student_no` (the university number) is optional in the table. Registration does not ask for it.
+- `DocumentChunk` has no table. It is stored in the Vector DB.
 
 ## Catalog versions and effective dates
 

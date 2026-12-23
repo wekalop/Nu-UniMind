@@ -464,9 +464,9 @@ flowchart LR
 
 ## 7. Deployment diagram
 
-Docker Compose runs the four containers below on one machine. **The live server does not exist yet:**
-this is the planned setup, and today the same containers run on a developer's computer. The Vector
-DB can also be a hosted one, set with `VECTOR_DB_URL`.
+The live app runs with Docker Compose on one Azure server at
+<https://unimind-nu.spaincentral.cloudapp.azure.com>. Only Caddy can be reached from the internet.
+The Vector DB is a hosted service. Setup and everyday tasks: [deployment.md](deployment.md).
 
 ```mermaid
 flowchart LR
@@ -474,24 +474,31 @@ flowchart LR
         browser["Web browser"]
     end
 
-    subgraph server["One server with Docker Compose"]
-        backend["backend container<br/>FastAPI, port 8000"]
+    subgraph github["GitHub"]
+        actions["GitHub Actions<br/>CI, then Deploy from main"]
+    end
+
+    subgraph server["Azure server, Ubuntu 24.04, Docker Compose"]
+        caddy["caddy container<br/>HTTPS, ports 80 and 443"]
         frontend["frontend container<br/>Next.js, port 3000"]
+        backend["backend container<br/>FastAPI, port 8000"]
         db[("db container<br/>PostgreSQL 16")]
-        vdb[("vector-db container<br/>Vector DB")]
         data[/"data folder, read only<br/>bylaws and guides"/]
     end
 
     subgraph outside["Outside services"]
+        vdb[("Hosted Vector DB")]
         llm["LLM API"]
         smtp["Email server (SMTP)"]
     end
 
-    browser -->|"HTTPS: API calls"| backend
-    browser -->|"HTTPS: pages"| frontend
+    browser -->|HTTPS| caddy
+    caddy -->|"/api/..."| backend
+    caddy -->|"all other pages"| frontend
+    actions -->|"SSH: build and start"| server
     backend --> db
-    backend --> vdb
     backend --> data
+    backend -->|HTTPS| vdb
     backend -->|HTTPS| llm
     backend -->|"SMTP with STARTTLS"| smtp
 ```

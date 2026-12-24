@@ -548,7 +548,7 @@ export default function ChatPage() {
         <header className={styles.header}>
           <div className={styles.headerTitle}>
             <h1 id="chat-heading" tabIndex={-1}>
-              Ask UniMind
+              Ask Monir
             </h1>
 
             <p>
